@@ -26,7 +26,7 @@ flowchart LR
 | Checkpoint | Status | What remains |
 |---|---|---|
 | Current-state source documentation | Substantially complete | Selected additional handler and error-path coverage remains optional follow-up. |
-| GUI source-derived contract, P0-P3 | Complete for source review | Product and accessibility review remains open. |
+| GUI source-derived contract, P0-P3 | Substantially complete | Dashboard P2 coverage, a framework-neutral regeneration contract, and product/accessibility review remain open; P4 comparison follows a replacement prototype. |
 | Production configuration and transports | Partial | Confirm production hosting, naming and operational transport policies. |
 | Business and technical validation | Not started | Obtain SME review and approval of documented behaviour. |
 | Operations handoff | Not started | Confirm ownership, monitoring, security, service levels and recovery. |
@@ -98,6 +98,40 @@ but production validation and review remain open.
 
 **Deliverable:** Product, browser, and accessibility decisions recorded against
 the GUI parity specification.
+
+### 6. Framework-agnostic GUI regeneration contract — high priority
+
+**Status:** Not started; existing GUI documentation is a source-derived
+baseline, not yet a complete generation contract
+
+- Define a versioned, machine-readable UI specification independent of
+  Angular, Bootstrap, and any target rendering framework. Cover routes, page
+  regions, controls, fields, conditions, permissions, actions, validation,
+  state transitions, API operations, localization, and UI states.
+- Reconcile the page coverage matrix and complete remaining P2 gaps, including
+  the dashboard and documented role, service-line, and runtime-configured
+  variants. Distinguish verified source behavior from decisions requiring
+  product approval.
+- Specify runtime inputs as data dependencies: lookups, enums, defaults,
+  translations, feature configuration, and sample/reference data. Document
+  which are loaded from APIs and which are configuration.
+- Complete framework-neutral API request/response, paging, validation, and
+  error contracts, using an OpenAPI contract or an equivalent portable schema.
+- Replace framework-specific layout vocabulary with concrete design tokens
+  and assets: colors, typography, spacing, control dimensions, breakpoints,
+  responsive rules, and visual states.
+- Record approved browser, accessibility, keyboard, screen-reader, contrast,
+  and touch-target requirements; leave unresolved decisions explicitly marked.
+- Validate portability by asking an implementer to build representative
+  screens in a non-Angular framework using only the documented contract. Record
+  any assumptions or missing inputs and update the contract.
+- After a replacement prototype exists, complete P4 visual and interaction
+  comparisons across representative routes, roles, data states, and viewports.
+  Record evidence in the verification register.
+
+**Deliverable:** An approved, versioned framework-neutral GUI specification,
+its runtime/API dependencies and design tokens, plus an independent
+non-Angular implementation check. Track P4 comparison evidence separately.
 
 ### Stage 1 exit gate
 
