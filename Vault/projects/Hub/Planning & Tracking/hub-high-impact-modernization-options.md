@@ -36,7 +36,9 @@ operational constraints.
    license terms and entitlements, maintenance/support and security status;
    assess upgrade or replacement options and compatibility with the current
    and target platforms. Record required approvals, owners and remediation
-   before committing to production migration.
+   before committing to production migration. See the [third-party dependency
+   inventory](./hub-third-party-dependency-inventory.md) for the package-level
+   version and license metadata review.
 2. **Agree one representative journey** and establish its current functional,
    security and performance baseline. Property search or an instruction
    journey are candidates, subject to ownership and dependency review.
