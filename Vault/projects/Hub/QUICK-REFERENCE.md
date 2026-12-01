@@ -13,7 +13,7 @@
 |----------|---------|------------|----------|
 | **[CORE-DOMAIN.md](./Core Business Domain/CORE-DOMAIN.md)** | Understand Hub's business entities and how they relate | 5 core entities, relationships, 5 business processes, user journeys, state machines | Business analysts, architects, all teams |
 | **[API-WORKFLOWS.md](./Core Business Domain/API-WORKFLOWS.md)** | See real-world workflows through the Hub API | 6 end-to-end workflows (Lettings, Sales, Auto-match, Renewals, Multi-let, Compliance) with complete API sequences | Developers, QA, architects |
-| **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** | Reference for state machines and validation rules | 8 state machines, 33 state-machine scenarios, validation matrices | Developers, QA, architects |
+| **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** | Reference for state behavior and validation rules | Handler-derived Activity and Requirement status rules, other entity state material, and 23 remaining state-machine scenarios | Developers, QA, architects |
 
 ### 🏗️ Architecture & Infrastructure (SUPPORTING DOCS)
 
@@ -42,11 +42,11 @@
 
 ### "I need to implement a feature / fix a bug"
 👉 **[API-WORKFLOWS.md](./Core Business Domain/API-WORKFLOWS.md)** → Find your workflow  
-👉 **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** → Check entity state machine & validation rules
+👉 **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** → Check entity status & validation rules
 👉 **[CORE-DOMAIN.md](./Core Business Domain/CORE-DOMAIN.md)** → Understand related entities
 
 ### "I'm writing tests"
-👉 **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** → 33 state-machine scenarios
+👉 **[STATE-MACHINES-VALIDATORS.md](./Core Business Domain/STATE-MACHINES-VALIDATORS.md)** → 23 remaining state-machine scenarios
 👉 **[API-WORKFLOWS.md](./Core Business Domain/API-WORKFLOWS.md)** → Expected API sequences
 
 ### "I need to integrate an external service"
@@ -72,8 +72,8 @@
 
 - [x] Contact (entity, relationships, validation)
 - [x] Property (entity, relationships, validation)
-- [x] Activity (entity, relationships, state machine, validation)
-- [x] Requirement (entity, relationships, state machine, validation)
+- [x] Activity (entity, relationships, handler-derived status behavior, validation)
+- [x] Requirement (entity, relationships, handler-derived status behavior, validation)
 - [x] Tenancy (entity, relationships, state machine, validation)
 - [x] Offer (entity, relationships, state machine)
 
@@ -81,7 +81,7 @@
 
 - [x] Contact management
 - [x] Property/Ownership management
-- [x] Activity lifecycle (Lettings, Sales, Purchases)
+- [x] Activity status behavior (Lettings, Sales, Purchases)
 - [x] Requirement matching
 - [x] Tenancy/property management
 - [x] Compliance (CDD, Right-to-Rent)
@@ -97,10 +97,10 @@
 - [x] API patterns documented
 - [x] 50+ endpoints documented
 
-### State Machines ✅
+### State and Validation ✅
 
-- [x] Activity state machine (7 states)
-- [x] Requirement state machine (6 states)
+- [x] Activity status availability, target validation, and offer/completion effects (no universal transition matrix)
+- [x] Requirement status availability, CDD gate, and offer/completion effects (matches are separate records)
 - [x] Tenancy state machine (8 states)
 - [x] Offer state machine (5 states)
 - [x] Contact validation rules
@@ -108,9 +108,9 @@
 
 ### Validation Rules ✅
 
-- [x] 33 state-machine scenarios (all entities)
+- [x] 23 remaining state-machine/validation scenarios
 - [x] 11 key business rules table
-- [x] 3 state transition validation matrices
+- [x] Tenancy state transition matrix
 - [x] Implementation guidance
 
 ### Infrastructure ✅
@@ -125,35 +125,24 @@
 
 ## 🚀 State Machine Quick Lookup
 
-### Activity States
-```mermaid
-flowchart LR
-    draft["DRAFT"] --> live["LIVE"]
-    live --> underOffer["UNDER_OFFER"]
-    underOffer --> completion["COMPLETION"]
-    completion --> completed["COMPLETED"]
-    draft -.->|Authorized withdrawal| withdrawn["WITHDRAWN"]
-    live -.-> withdrawn
-    underOffer -.-> withdrawn
-    completion -.-> withdrawn
-    draft -.->|Automatic expiry| expired["EXPIRED"]
-    live -.-> expired
-    underOffer -.-> expired
-```
-📖 [Full details](./Core Business Domain/STATE-MACHINES-VALIDATORS.md#1-activity-state-machine)
+### Activity Status Behavior
 
-### Requirement States
-```mermaid
-flowchart LR
-    active["ACTIVE"] <--> matched["MATCHED"]
-    matched --> completing["COMPLETING"]
-    completing --> completed["COMPLETED"]
-    active -.->|Withdraw| withdrawn["WITHDRAWN"]
-    matched -.->|Withdraw| withdrawn
-    active -.->|Automatic expiry| expired["EXPIRED"]
-    matched -.-> expired
-```
-📖 [Full details](./Core Business Domain/STATE-MACHINES-VALIDATORS.md#2-requirement-state-machine)
+Activity statuses are contextual reference values (for example,
+`ToLetOnMarket`, `UnderOfferOnMarket`, `Reserved`, `Exchanged`, `Completed`,
+`Let`, and `Withdrawn`). Available target statuses and offer-driven changes
+depend on configuration and handler context; Hub does not define one universal
+Activity transition graph.
+
+📖 [Handler-derived details](./Core Business Domain/STATE-MACHINES-VALIDATORS.md#1-activity-status-changes)
+
+### Requirement Status Behavior
+
+Requirements expose configured statuses such as `Active`, `UnderOffer`,
+`OnHold`, `Satisfied`, and `Withdrawn`, with additional values for some types
+and user contexts. A match is a separate record, not a `MATCHED` status; offer
+and Activity-completion handlers apply specific status changes.
+
+📖 [Handler-derived details](./Core Business Domain/STATE-MACHINES-VALIDATORS.md#2-requirement-status-changes)
 
 ### Tenancy States
 ```mermaid
@@ -173,7 +162,7 @@ flowchart LR
 ```mermaid
 flowchart TD
     trigger["1. Business event triggers<br/>Contact created, Activity status changed, or Tenancy commenced"]
-    transition["2. Domain entity state transition<br/>Activity LIVE to UNDER_OFFER with precondition checks"]
+    transition["2. Context-specific entity status change<br/>Activity target validation and offer/completion handlers"]
     api["3. API endpoint called<br/>PUT /activities/{id}/status or POST /offers"]
     validate["4. Validation rules applied<br/>Negotiator required; CDD required for high-value activities"]
     publish["5. Domain event published<br/>Activity.StatusChanged or Tenancy.Commenced"]
@@ -198,14 +187,13 @@ flowchart TD
 | Category | Count |
 |----------|-------|
 | **Entities Documented** | 5 core + supporting entities |
-| **State Machines** | 8 |
-| **Valid State Transitions** | 46+ |
+| **Activity/Requirement status coverage** | Handler-derived rules; no universal transition matrix |
 | **API Workflows** | 6 |
 | **API Endpoints** | 50+ |
-| **Gherkin Scenarios** | 51 |
+| **Gherkin Scenarios** | 64 tracked scenarios |
 | **Mermaid Diagrams** | 8+ |
 | **WebJob Handlers** | 60+ catalogued |
-| **Business Rules** | 74 scenarios + 11 rules |
+| **Business Rules** | 64 scenarios + 11 rules |
 | **Total Documentation Size** | ~100 KB |
 | **Files** | 12 markdown files |
 

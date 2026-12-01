@@ -6,181 +6,133 @@ This document details the state machines and validation rules that govern the be
 
 ---
 
-## 1. Activity State Machine
+## 1. Activity status changes
 
-### Overview
-Activities represent marketing instructions for properties (Sales, Lettings, Purchases, etc.). They progress through a linear lifecycle from creation to completion.
+### Status model
 
-### State Diagram
+Hub does not use a single `DRAFT` → `LIVE` → `COMPLETION` lifecycle for
+Activities. `ActivityStatus` is a broader set of reference values, including
+sales, lettings, appraisal, offer, exchanged, completed, withdrawn, and other
+service-line-specific statuses. `DRAFT`, `LIVE`, `COMPLETION`, and `EXPIRED`
+are not members of the source `ActivityStatus` enum.
 
-```mermaid
-flowchart TD
-    create["Create Activity"] --> draft["DRAFT"]
-    draft -->|Publish / Market| live["LIVE"]
-    live -->|Offer Received| underOffer["UNDER_OFFER"]
-    underOffer -->|Exchange of Contract| completion["COMPLETION"]
-    completion -->|Complete Property Transfer| completed["COMPLETED"]
-    underOffer -->|Renegotiate| live
-    draft -.->|Authorized withdrawal| withdrawn["WITHDRAWN"]
-    live -.->|Authorized withdrawal| withdrawn
-    underOffer -.->|Authorized withdrawal| withdrawn
-    completion -.->|Authorized withdrawal| withdrawn
-    draft -.->|Expiry date reached| expired["EXPIRED"]
-    live -.->|Expiry date reached| expired
-    underOffer -.->|Expiry date reached| expired
-    completion -.->|Expiry date reached| expired
-```
+The status values offered on create/update are configured by activity type and
+filtered using context such as property type, agency type, service line,
+country, department, and upload/development-pipeline context. The update
+configuration also restricts available statuses when changing away from a
+Development Pipeline activity. This is a target-status allow-list, not a
+complete old-status → new-status transition matrix.
 
-### Valid State Transitions
+### Update validation and effects
 
-| From | To | Trigger | Preconditions | Actions |
-|------|----|---------|----|---------|
-| DRAFT | LIVE | Publish | • Activity has property assigned<br/>• All mandatory details set (address, activity type)<br/>• Marketing terms defined | Generate marketing content, notify agents |
-| LIVE | UNDER_OFFER | Offer Received | • At least one valid offer received<br/>• Offer approved by vendor/landlord<br/>• No active competing offers requiring priority | Update activity status, trigger CDD if applicable |
-| LIVE | WITHDRAWN | Withdraw Instruction | • Withdrawal authorized by vendor/landlord<br/>• No pending completion | Notify all parties, archive offers, delist property |
-| LIVE | EXPIRED | Expiry Date Reached | • Current date = Expiry date<br/>• Activity marked for auto-expiry | Archive activity, notify parties |
-| UNDER_OFFER | COMPLETION | Exchange of Contract | • Contract exchanged (documented)<br/>• CDD completed (if applicable)<br/>• All party conditions satisfied<br/>• Survey and finance satisfactory | Lock down terms, set completion date |
-| UNDER_OFFER | LIVE | Renegotiate | • Offer withdrawn or fell through<br/>• Authorized by all parties | Reset to LIVE, re-market property |
-| UNDER_OFFER | WITHDRAWN | Withdraw | • Both parties agree OR vendor/landlord initiates | Terminate offer, archive activity |
-| COMPLETION | COMPLETED | Complete Property Transfer | • Completion date reached<br/>• All funds transferred<br/>• Legal ownership transferred | Generate completion statement, trigger integrations |
-| COMPLETION | WITHDRAWN | Complete Withdrawal | • Transaction fell through at completion stage | Reverse state changes, re-market or archive |
-| (Any) | WITHDRAWN | Force Withdrawal | • Authorized withdrawal<br/>• Reason documented | Notify all parties, cleanup offers/matches |
+`UpdateActivityCommandHandler` validates that the target status exists, maps
+the update, and calls `ValidateActivityStateCommandHandler` before saving.
+The state validator uses the selected target status plus service line,
+activity/property type, agency, country, department, and current-user context.
+It validates configured required documents, marketing elements, related
+entities, marketing documents/details, CDD elements, and completed-instruction
+CDD where applicable. It can also return conditional requirements for
+fire-safety completion, number of storeys, sales-board information, and
+leasehold details.
 
-### Activity Status Validation Rules (Gherkin)
+Validation is intentionally conditional. For example, it is bypassed for
+third-party agency, Development/Phase assets, lease-advisory and
+Development-Pipeline activities, and certain Residential Sales updates based
+on whether the status changed and the user's country. A Residential Sales
+transition from `Reserved` to `Exchanged` or `Completed` also skips this
+validation when an external reservation remains active. MENA assets edited by
+a MENA-based user use a separate marketing/property-element validation path.
 
-```gherkin
-Feature: Activity Status Transitions
+After save, the update handler resolves configured state-change actions from
+activity type, previous status, and new status. Other observed effects include:
 
-  Scenario: Activity cannot go from LIVE to COMPLETED directly
-    Given an Activity in LIVE status
-    When I attempt to set Activity status to COMPLETED
-    Then the operation fails with ValidationException
-    And the error message is "Activity must be UNDER_OFFER or COMPLETION before COMPLETED"
+| Target/status change | Handler behavior |
+|---|---|
+| `Withdrawn` | Reject outstanding offers before saving the Activity. |
+| Newly `Withdrawn` or `NotSelling` | Publish `ActivityTerminatedEvent`. |
+| Newly `Completed` or `Let` | Publish `ActivityCompletedEvent` when no purchasers were supplied. |
+| Status changed to a configured notification status | Publish the appropriate Activity state-change notification. |
+| `Completed` or `Let` target in the Activity action configuration | Invoke the requirement-satisfaction action described below. |
 
-  Scenario: Activity cannot transition WITHDRAWN to any other state
-    Given an Activity in WITHDRAWN status
-    When I attempt to transition it to LIVE
-    Then the operation fails with InvalidStateException
-    And the error message is "WITHDRAWN is a terminal state"
+Offer handlers also update Activity status in specific contexts; these are
+not a universal state graph. For Commercial Agency activities,
+`ActivityStateHelper` can move `ToLetOnMarket` to `UnderOfferOnMarket` for an
+under-offer/accepted offer, and back to `ToLetOffMarket` when a rejected or
+withdrawn offer leaves no other active offer. The corresponding
+`SetActivityState` action can apply a requested Activity status when an offer
+is accepted, or when an accepted offer is rejected/withdrawn and no other
+accepted offer remains. Reservation offers have separate `Reserved` and
+`ForSaleOffMarket` handling.
 
-  Scenario: Offer acceptance automatically moves Activity to UNDER_OFFER
-    Given an Activity in LIVE status with multiple offers
-    When I accept an offer from the vendor
-    Then the Activity status changes to UNDER_OFFER
-    And the accepted offer is marked as "Active"
-    And all other offers are marked as "Withdrawn" or "Superseded"
+### Source evidence
 
-  Scenario: Activity expiry must respect the agreed expiry date
-    Given an Activity with expiryDate = "2026-12-31"
-    When the system date becomes "2027-01-01"
-    Then the Activity is automatically moved to EXPIRED status
-    And the Activity cannot be re-activated without explicit renewal
-
-  Scenario: Cannot move to COMPLETION without CDD verification (for high-value activities)
-    Given an Activity for a property valued >£500,000
-    When I attempt to move Activity to COMPLETION
-    And CDD verification is not complete
-    Then the operation fails with ComplianceException
-    And the error message is "CDD must be completed before COMPLETION for activities >£500k"
-
-  Scenario: Multiple properties in a chain must complete together
-    Given Activity A (Seller selling) linked to Activity B (Seller buying) in a chain
-    When I attempt to complete Activity A before Activity B
-    Then the operation fails with ChainTransactionException
-    And the error message is "Chain partner activities must complete in order"
-```
+Reviewed `ActivityStatus`, `ActivityControlsConfiguration`,
+`ValidateActivityStateCommandHandler`, `UpdateActivityCommandHandler`,
+`ActivityStateHelper`, and `SetActivityState`, with the corresponding
+`ValidateActivityStateCommandHandlerTests` and `SetActivityStateActionTest`.
+The code establishes target validation and specific side effects; it does not
+establish the generic lifecycle or error messages in the former draft.
 
 ---
 
-## 2. Requirement State Machine
+## 2. Requirement status changes
 
-### Overview
-Requirements represent what buyers, tenants, landlords seek. They progress through matching and completion.
+### Status values offered by context
 
-### State Diagram
+`RequirementStatus` has no `MATCHED`, `COMPLETING`, `COMPLETED`, or `EXPIRED`
+values. Matches are separate records, not a Requirement status. The
+`RequirementStatusConfiguration` defines available target values by
+Requirement type; `RequirementControlsConfiguration` further adjusts them by
+department group, user role, and country.
 
-```mermaid
-flowchart TD
-    create["Create Requirement"] --> active["ACTIVE"]
-    active -->|Match to Activity| matched["MATCHED"]
-    matched -->|Offer Accepted / Deal Agreed| completing["COMPLETING"]
-    completing -->|Completion Done| completed["COMPLETED"]
-    matched -->|Renegotiate| active
-    active -.->|Withdraw or expiry| withdrawn["WITHDRAWN / EXPIRED"]
-    matched -.->|Withdraw or expiry| withdrawn
-    completing -.->|Expiry| expired["EXPIRED"]
-```
+| Requirement context | Configured status values |
+|---|---|
+| Residential Purchase / Residential Lettings | `Active`, `UnderOffer`, `OnHold`, `Satisfied`, `Withdrawn` |
+| Commercial Investment / Commercial Occupancy Purchase, Letting, or Any | `Potential`, `Active`, `InNegotiation`, `UnderOffer`, `OnHold`, `Satisfied`, `Withdrawn` |
+| Residential Purchase with TBS managing-department group | `Active`, `UnderOffer`, `OnHold`, `Satisfied`, `PrePitch`, `Pitch`, `FeeNegotiation`, `Lost`, `Withdrawn` |
+| UK Residential Lettings with Property Manager, Regional Property Manager, or Application Administrator role | The Residential Lettings values plus `CommunalTenant` |
 
-### Valid State Transitions
+These are available status values, not a universal old-status → new-status
+matrix. The update handler records `StatusLastWriteTime` when status changes;
+referral notifications are sent for `UnderOffer` and `Satisfied`.
 
-| From | To | Trigger | Preconditions | Actions |
-|------|----|---------|----|---------|
-| ACTIVE | MATCHED | Match Found | • At least one Activity matches criteria<br/>• Match score meets threshold (default: >0.7)<br/>• Auto-matcher has run OR manual match approved | Create Match record, notify applicant |
-| ACTIVE | EXPIRED | Expiry Date Reached | • Current date = Requirement expiry date | Archive requirement, notify applicant |
-| ACTIVE | WITHDRAWN | Withdraw Requirement | • Authorized by applicant<br/>• No active offers | Archive requirement |
-| MATCHED | COMPLETING | Offer Accepted | • Offer accepted from matched Activity<br/>• All party conditions met | Lock requirement to accepted property |
-| MATCHED | ACTIVE | Renegotiate | • No active offer OR applicant requests renegotiation<br/>• Previously matched activities still available | Reset to ACTIVE for further matching |
-| MATCHED | WITHDRAWN | Withdraw | • Applicant decides not to proceed<br/>• All offers withdrawn | Archive requirement |
-| COMPLETING | COMPLETED | Completion | • Activity has completed<br/>• All transfer documentation done | Mark requirement fulfilled, archive |
-| (Any) | EXPIRED | Manual Expiry | • Requirement criteria no longer relevant<br/>• User-initiated | Archive requirement |
+### Validation and automatic changes
 
-### Requirement Matching Logic
+`ValidateRequirementStateCommandHandler` adds a CDD gate only when the target
+is `Satisfied`, the Requirement type is Residential Purchase or Residential
+Lettings, and the current user is not a System Administrator. If a CDD status
+exists and is neither `Complete` nor `LegacyCDD`, API callers that set
+`ThrowIfInvalid` receive `Requirement_Cdd_Not_Completed`; otherwise the result
+sets `ShouldCddBeCompleted`. Other target statuses and Requirement types do
+not pass through this CDD rule.
 
-```gherkin
-Feature: Requirement Matching
+The following handler paths change Requirement status automatically:
 
-  Scenario: Auto-matcher finds matching activities nightly
-    Given a Requirement for Tenant with:
-      | propertyType | "Office"           |
-      | minSize      | 5000 sqm           |
-      | maxSize      | 15000 sqm          |
-      | minRent      | £30,000 p/a        |
-      | maxRent      | £60,000 p/a        |
-      | location     | "London"           |
-    
-    And Activities exist:
-      | Activity | Type    | Size  | Rent      | Location | Status |
-      | ACT-001  | Lettings| 10000 | £45,000   | London   | LIVE   |
-      | ACT-002  | Lettings| 3000  | £50,000   | London   | LIVE   |
-      | ACT-003  | Lettings| 8000  | £35,000   | Paris    | LIVE   |
-    
-    When the nightly matcher runs
-    Then only ACT-001 is matched to the Requirement
-    And ACT-002 is not matched (size < 5000)
-    And ACT-003 is not matched (location ≠ London)
+| Trigger | Status change and guard |
+|---|---|
+| Reservation offer created for a Requirement | Set to `UnderOffer`. |
+| Accepted non-reservation offer | Set to `UnderOffer`. |
+| Offer rejected or withdrawn | Set to `Active` only when no other accepted offer remains for the Requirement. |
+| Reservation offer state action | Set to `Active` only when no other qualifying new/accepted offers or reserved reservations remain. |
+| Activity reaches the configured `Completed` or `Let` target | The completion action satisfies non-satisfied Requirements linked by tenancy, or qualifying Residential Purchase/Commercial Investment Requirements linked by an accepted offer. For the offer path, `ToLetOrInvestor` buying reason is excluded. The handler validates CDD, updates the status timestamp, saves, refreshes the search index, publishes an update event, and records audit state. |
+| Development/Unit Activity newly reaches `Exchanged` | The Activity update path can satisfy the associated `UnderOffer` Requirement when an accepted offer exists and its CDD status is `Complete` or `LegacyCDD`. |
 
-  Scenario: Requirement matching respects activity status
-    Given a Requirement matching criteria to multiple Activities
-    When some Activities are in WITHDRAWN or COMPLETED status
-    Then those Activities are excluded from matching
-    And only LIVE and UNDER_OFFER Activities are considered
+The Commercial Agency/Capital Markets completion helper also satisfies an
+eligible Requirement associated with an accepted offer; that helper permits a
+null, `Complete`, or `LegacyCDD` Requirement CDD status. These targeted
+side-effects do not define every allowed manual status change.
 
-  Scenario: Matching score reflects how well Activity meets Requirement
-    Given a Requirement with strict criteria:
-      | propertyType | "Office" (strict)          |
-      | size         | 10000 sqm (±10% tolerance) |
-      | rent         | £50k (±5% tolerance)       |
-    
-    And Activity with:
-      | propertyType | "Office" (exact match)     |
-      | size         | 10000 sqm (exact match)    |
-      | rent         | £50k (exact match)         |
-    
-    Then the match score is highest (e.g., 0.99)
-    
-    And when Activity has:
-      | propertyType | "Office"      |
-      | size         | 11000 sqm     | (outside tolerance)
-      | rent         | £52k          | (outside tolerance)
-    
-    Then the match score is lower (e.g., 0.65)
+### Source evidence
 
-  Scenario: Once-matched requirement can be matched to multiple activities
-    Given a Requirement in MATCHED status matched to Activity-A
-    When a new better Activity-B is published that matches the Requirement
-    Then the Requirement can receive a second Match notification
-    But the applicant must actively accept both or choose one
-```
+Reviewed `RequirementStatus`, `RequirementStatusConfiguration`,
+`RequirementControlsConfiguration`, `RequirementTypeStatusQueryHandler`,
+`ValidateRequirementStateCommandHandler`, `UpdateRequirementCommandHandler`,
+`SetRequirementState`, `RequirementStateChangeWhenActivityCompleted`, and
+`ActivityCompletedHelper`, with the associated handler/action unit tests.
+The former generic matching-score and `MATCHED`-status examples were not
+source-backed and are not used as transition requirements here.
+
+---
 
 ---
 
@@ -317,11 +269,11 @@ flowchart TD
 
 | From | To | Trigger | Preconditions | Actions |
 |------|----|---------|----|---------|
-| PENDING | ACCEPTED | Vendor/Landlord Accepts | • Valid offer received<br/>• Authorized by vendor/landlord<br/>• Within expiry window | Mark offer as accepted, trigger Activity → UNDER_OFFER |
+| PENDING | ACCEPTED | Vendor/Landlord Accepts | • Valid offer received<br/>• Authorized by vendor/landlord<br/>• Within expiry window | Mark offer as accepted; linked Activity status is handled by the applicable offer-state action |
 | PENDING | REJECTED | Vendor/Landlord Rejects | • Offer withdrawn or below asking price<br/>• Authorized rejection | Mark offer as rejected, notify offeror |
-| PENDING | WITHDRAWN | Offeror Withdraws | • Offeror changes mind before acceptance<br/>• Withdrawal authorized | Mark offer withdrawn, Activity remains LIVE |
-| ACTIVE | EXPIRED | Offer Expiry Date Passes | • Current date > expiry date<br/>• No action taken | Mark offer expired, Activity may remain UNDER_OFFER (if another active offer) |
-| ACTIVE | WITHDRAWN | Later Withdrawal | • Offeror withdraws after acceptance<br/>• Activity has not yet completed | Revert Activity to LIVE if no other active offers |
+| PENDING | WITHDRAWN | Offeror Withdraws | • Offeror changes mind before acceptance<br/>• Withdrawal authorized | Mark offer withdrawn and notify offeror |
+| ACTIVE | EXPIRED | Offer Expiry Date Passes | • Current date > expiry date<br/>• No action taken | Mark offer expired; linked Activity status depends on the applicable offer-state action |
+| ACTIVE | WITHDRAWN | Later Withdrawal | • Offeror withdraws after acceptance<br/>• Activity has not yet completed | Re-evaluate linked Activity through the applicable offer-state action; there is no generic `LIVE` reversion |
 
 ---
 
@@ -503,40 +455,14 @@ Feature: Property Creation and Validation
 
 ## 8. State Transition Validation Matrix
 
-### How to Read This Table
+### Activity and Requirement status rules
 
-- **Rows** = Current State
-- **Columns** = Target State
-- **Cell Content** = ✅ (allowed), ❌ (not allowed), ⚠️ (conditional)
-
-### Activity State Transitions Matrix
-
-| Current state \ Target state | DRAFT | LIVE | UNDER_OFFER | COMPLETION | COMPLETED | WITHDRAWN | EXPIRED |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| DRAFT | - | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| LIVE | ❌ | - | ✅ | ❌ | ❌ | ✅ | ⚠️ |
-| UNDER_OFFER | ❌ | ✅ | - | ✅ | ❌ | ✅ | ❌ |
-| COMPLETION | ❌ | ❌ | ❌ | - | ✅ | ✅ | ❌ |
-| COMPLETED | ❌ | ❌ | ❌ | ❌ | - | ❌ | ❌ |
-| WITHDRAWN | ❌ | ❌ | ❌ | ❌ | ❌ | - | ❌ |
-| EXPIRED | ❌ | ❌ | ❌ | ❌ | ❌ | ⚠️ | - |
-
-**Legend:**
-- ✅ = Always allowed
-- ❌ = Never allowed
-- ⚠️ = Conditional (requires specific business logic)
-- `-` = Same state (no transition)
-
-### Requirement State Transitions Matrix
-
-| Current state \ Target state | ACTIVE | MATCHED | COMPLETING | COMPLETED | WITHDRAWN | EXPIRED |
-|---|---:|---:|---:|---:|---:|---:|
-| ACTIVE | - | ✅ | ❌ | ❌ | ✅ | ⚠️ |
-| MATCHED | ✅ | - | ✅ | ❌ | ✅ | ⚠️ |
-| COMPLETING | ❌ | ❌ | - | ✅ | ❌ | ❌ |
-| COMPLETED | ❌ | ❌ | ❌ | - | ❌ | ❌ |
-| WITHDRAWN | ❌ | ❌ | ❌ | ❌ | - | ❌ |
-| EXPIRED | ❌ | ❌ | ❌ | ❌ | ⚠️ | - |
+The source does not define a universal Activity or Requirement
+old-status → new-status matrix. Activity target statuses are configured and
+validated by context; Requirement target statuses are configured by type and
+user context, with the CDD rule and automatic offer/completion effects
+described in sections 1–2. Do not use the former generic matrices as
+implementation requirements.
 
 ### Tenancy State Transitions Matrix
 

@@ -12,10 +12,10 @@ This file records what has been delivered. It is not the active backlog; see [RE
 | Integration rules | 41 Gherkin scenarios covering integrations, consent, notifications, CDD, tenancy, brochures, and result handlers | [business-rules.md](../Architecture%20%26%20Infrastructure/business-rules.md) |
 | Core domain | Contact, Property, Activity, Requirement, Tenancy, Offer, relationships, and business processes | [CORE-DOMAIN.md](../Core%20Business%20Domain/CORE-DOMAIN.md) |
 | API workflows | Six end-to-end workflows with API sequences, preconditions, and state changes | [API-WORKFLOWS.md](../Core%20Business%20Domain/API-WORKFLOWS.md) |
-| State and validation | State machines, validators, transition matrices, and 33 state-machine/validation scenarios | [STATE-MACHINES-VALIDATORS.md](../Core%20Business%20Domain/STATE-MACHINES-VALIDATORS.md) |
+| State and validation | Handler-derived Activity and Requirement status rules, other documented entity state material, and 23 remaining state-machine/validation scenarios | [STATE-MACHINES-VALIDATORS.md](../Core%20Business%20Domain/STATE-MACHINES-VALIDATORS.md) |
 | Angular GUI baseline | Application structure, routes, entities, processes, validations, screen layouts, generated services, API call patterns, and embedded business-rule classification | [angular-gui-analysis.md](../Architecture%20%26%20Infrastructure/angular-gui-analysis.md) |
 | GUI parity P0-P3 | Route inventory, page contracts, source-derived field/validation catalogue, visual/layout contract, responsive rules, feedback states, and supplied screenshot evidence | [GUI parity specification](../GUI/PARITY-SPECIFICATION.md), [P2 field catalogue](../GUI/p2-field-catalogue.md), [P3 visual contract](../GUI/p3-visual-contract.md) |
-| Framework-neutral GUI contract draft | Versioned schema and instance, route index, Dashboard/contact-search representatives, sanitized OpenAPI snapshot, runtime dependencies, concrete design tokens/assets, and vanilla portability proof | [GUI v1 contract](../GUI/specification/ui-contract.v1.json), [runtime dependencies](../GUI/runtime-dependencies.md), [portability proof](../GUI/non-angular-portability-proof.md) |
+| Framework-neutral GUI contract draft | Versioned schema and instance, route index, Dashboard/contact/company/property representatives, sanitized OpenAPI snapshot, runtime dependencies, concrete design tokens/assets, and vanilla portability proof with browser-local SQLite mock data | [GUI v1 contract](../GUI/specification/ui-contract.v1.json), [runtime dependencies](../GUI/runtime-dependencies.md), [portability proof](../GUI/non-angular-portability-proof.md) |
 | Configuration baseline | Checked-in local/development queue, topic, and subscription values | [message-transport-inventory.md](../Architecture%20%26%20Infrastructure/message-transport-inventory.md) |
 
 ## Current totals
@@ -24,8 +24,8 @@ This file records what has been delivered. It is not the active backlog; see [RE
 - 60+ handler classes
 - 12 Mermaid process-flow diagrams
 - 41 integration-rule Gherkin scenarios
-- 33 state-machine/validation Gherkin scenarios
-- 74 Gherkin scenarios overall
+- 23 remaining state-machine/validation Gherkin scenarios
+- 64 Gherkin scenarios overall
 
 ## Not included in the completed count
 
@@ -36,6 +36,7 @@ The following remain open and must not be presented as complete:
 - Product approval of the source-derived GUI contract, browser matrix, and accessibility requirements
 - Monitoring, security, SLA, deployment, and operations handoff
 - Additional handler-level error, retry, reconciliation, and idempotency coverage
+- Product/SME review of the newly documented Activity and Requirement status rules
 - Replacement GUI implementation and P4 rendered comparison (the vanilla portability specimen is not a replacement prototype)
 
 ## Verification register
@@ -54,12 +55,13 @@ evidence or source of confirmation is recorded.
 | Angular GUI screens, layouts, validations, and API call map reviewed by front-end SME | Pending | HTML/SCSS review, API specification comparison, or approval notes | — | — |
 | Embedded Angular business rules classified against server/API behaviour | Verified | Source scan recorded in `angular-gui-analysis.md`; server-backed transition validation identified | Documentation review | 2026-11-17 |
 | GUI parity P0-P3 source-derived documentation complete | Verified | Route, page-contract, P2 schema, P3 visual-contract, and screenshot-evidence documents | Documentation review | 2026-11-18 |
+| Activity and Requirement status behavior documented from handlers | Verified | Activity/Requirement configuration, validation, update, offer-state, and completion handlers and associated unit tests; unsupported generic transition matrices removed | Documentation review | 2026-12-01 |
 | Versioned GUI contract and schema structure | Verified | JSON parse and required-field checks pass; all 26 route references resolve; the OpenAPI snapshot has 856 paths and 953 operations; all 16 unique contract operation IDs exist in the snapshot and every page-operation method/path matches | Local contract validation | 2026-12-01 |
 | Contact Search/Create client validation and error handling | Verified | Shared text control omits an unset pattern; all three focused text-control regression tests pass; Angular development build and targeted lint pass. The selected Contact Search/Create specs remain blocked by the test runner reporting `ts-auto-mock is not configured correctly` (28 of 31 tests failed) | Angular build, focused test, lint, and local browser | 2026-12-01 |
 | Contact Search/Create live UI flow | Verified | Rebuilt only the Angular container; synthetic duplicate-check query displayed the no-match/Create path, `/contact/add` loaded, and the first-name control had no `pattern` attribute. Save was not submitted | Local browser observation | 2026-12-01 |
 | Contact Search/Create API response and persistence | Pending | Exact Contact Search request/status was not captured. Browser checks reported intermittent SignalR `ERR_INCOMPLETE_CHUNKED_ENCODING` and an unidentified HTTP 500. No SQL reset or contact creation was performed | Local browser observation | 2026-12-01 |
 | Local OpenAPI snapshot captured and environment host removed | Verified | Swagger v2.0 snapshot; 856 paths, 953 operations; SHA-256 `90c5a6fbddf3fb04c1bce613157929c1e537a5e98bb49ac7a13120d394b3779a` | Local API extraction | 2026-12-01 |
-| Non-Angular Dashboard and Contact Search portability proof | Verified | Browser exercise covered three Dashboard contexts, task-list toggle, widget add/remove/cancel with save disabled, Contact Search filters, and 390px layout without horizontal overflow; no API requests for widget actions or writes from Contact Search | Integrated browser validation | 2026-12-01 |
+| Non-Angular GUI prototype and local data flows | Verified | Browser checks covered Dashboard contexts and saved widget/layout settings, Contact/Company/Property search and duplicate checks, create/update flows, edit-from-confirmation, IndexedDB persistence across reloads, reset to seed data, and 390px layout without horizontal overflow. No API requests or JavaScript page errors were observed; strict MkDocs build and JavaScript syntax checks passed | Local browser and build validation | 2026-12-01 |
 | Local Dashboard save endpoint | Verified | Saved the unchanged layout through the local UI; `PUT /api/dashboards` returned HTTP 200; editor closed and Dashboard remained available after reload; no widget changes were made | Local browser observation | 2026-12-01 |
 | Browser, accessibility, keyboard, screen-reader, contrast, and touch-target requirements approved | Pending | Product/accessibility decision and test evidence required | — | — |
 | P4 comparison against an approved replacement prototype | Blocked | No approved replacement prototype; the portability specimen is not a P4 target | — | — |

@@ -26,7 +26,7 @@ flowchart LR
 | Checkpoint | Status | What remains |
 |---|---|---|
 | Current-state source documentation | Substantially complete | Selected additional handler and error-path coverage remains optional follow-up. |
-| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla portability specimen are recorded. Contact duplicate-check and add flows are source-derived, and the rebuilt local UI flow has been exercised. Exact API request/status verification remains pending; browser checks still report intermittent SignalR transport failures and an unidentified 500. Product/browser/accessibility approval remains open; P4 comparison follows an approved replacement prototype. |
+| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla specimen are recorded. The specimen now exercises Dashboard, Contact, Company, and Property search/create flows against persistent browser-local SQLite, including create/update and reset. Exact Angular API request/status verification remains pending; product/browser/accessibility approval remains open, and P4 comparison follows an approved replacement prototype. |
 | Production configuration and transports | Partial | Confirm production hosting, naming and operational transport policies. |
 | Business and technical validation | Not started | Obtain SME review and approval of documented behaviour. |
 | Operations handoff | Not started | Confirm ownership, monitoring, security, service levels and recovery. |
@@ -80,7 +80,9 @@ but production validation and review remain open.
 
 **Status:** Optional follow-up after the high-priority items
 
-- Add activity and requirement handler-level transition rules.
+- Activity and Requirement status rules are now documented from the relevant
+  configuration, validation, update, offer, and completion handlers. Broader
+  handler coverage remains optional follow-up.
 - Add property contact-change and user reassignment flows.
 - Add search indexing and projection consistency flow.
 - Add error, retry, reconciliation, and idempotency flows for the highest-risk handlers.
@@ -129,7 +131,9 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   `SearchSelect` → `SearchStrongMatch` → `CreateContact` operation sequence.
   **Source-derived route contracts added; the rebuilt local UI now renders
   duplicate-check no-match/create and the contact-add form.** Exact API
-  request/status verification remains pending; no contact was saved.
+  request/status verification remains pending. The separate vanilla proof
+  saves only synthetic records to browser-local SQLite; this does not verify
+  Angular API persistence.
 - Replace framework-specific layout vocabulary with concrete design tokens
   and assets: colors, typography, spacing, control dimensions, breakpoints,
   responsive rules, and visual states. **Source/live-derived token inventory
@@ -140,10 +144,12 @@ specimen delivered; product approval and browser/accessibility decisions remain 
 - Validate portability by asking an implementer to build representative
   screens in a non-Angular framework using only the documented contract. Record
   any assumptions or missing inputs and update the contract. **A vanilla
-  HTML/CSS/JavaScript proof now consumes the v1 contract for Dashboard and
-  Contact Search; schema structure and browser interactions are validated**;
-  the proof does not yet exercise Contact Create;
-  see [portability proof](../GUI/non-angular-portability-proof.md).
+  HTML/CSS/JavaScript proof consumes the v1 contract and now exercises
+  Dashboard, Contact, Company, and Property search, duplicate checks,
+  create/update, and dashboard settings using synthetic SQLite data persisted
+  in IndexedDB. Browser validation includes reload and reset; see
+  [portability proof](../GUI/non-angular-portability-proof.md). Product
+  approval and P4 comparison remain open.
 - After a replacement prototype exists, complete P4 visual and interaction
   comparisons across representative routes, roles, data states, and viewports.
   Record evidence in the verification register. **Blocked until an approved
