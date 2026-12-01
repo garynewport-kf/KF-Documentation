@@ -1,29 +1,63 @@
 # Page parity specifications
 
 This directory is the page-by-page specification for reproducing the current
-Hub GUI. The page contracts are organized by user-facing domain rather than
-Angular module.
+Hub GUI. Contracts are organized by user-facing domain rather than Angular
+module.
 
-## Current documents
+## Recommended reading order
+
+1. Start with the [route inventory](./route-inventory.md) for routes, page
+   families, and source entry points.
+2. Check [P1 page-contract coverage](../p1-page-contract-coverage.md) and the
+   [P2 field catalogue](../p2-field-catalogue.md) for cross-page coverage.
+3. Use the [core form specifications](./core-form-specifications.md) for
+   shared form families, then open the domain page below.
+4. Consult the [control catalogue](../control-catalogue.md) and
+   [interaction and validation matrix](../interaction-validation-matrix.md)
+   for reusable controls and cross-domain behavior.
+
+## Page index
+
+### Workspace and business relationships
+
+| Page | Coverage |
+|---|---|
+| [Dashboard](./dashboard.md) | Dashboard widgets, drill-downs, calendar, tasks, and notifications |
+| [Contact](./contact.md) | Contact search, duplicate check, create, edit, view, and relationships |
+| [Company](./company.md) | Company search, create/edit, view, and related lists |
+
+### Property and asset records
+
+| Page | Coverage |
+|---|---|
+| [Property](./property.md) | Property search, add/edit, hierarchy, attributes, and view |
+| [Property asset pages](./property-assets.md) | Development, building, estate, phase, and portfolio screens |
+| [Tenancy](./tenancy.md) | Tenancy search, form, progression, renewal, and view |
+
+### Work and transaction workflows
+
+| Page | Coverage |
+|---|---|
+| [Activity](./activity.md) | Activity search, context-sensitive forms, state changes, and view |
+| [Requirement](./requirement.md) | Requirement search, form, matching, and progression |
+| [Offer](./offer.md) | Offer add/edit, view, preview, and status behavior |
+| [Instruction, pitch, and referral](./instruction-pitch-referral.md) | Search, edit/view, and action-card workflows |
+
+### Marketing and administration
+
+| Page | Coverage |
+|---|---|
+| [Marketing lists, reports, and administration](./marketing-reports-administration.md) | Marketing-list, report, administration, and configuration screens |
+
+### Cross-cutting routes and references
 
 | Document | Coverage |
 |---|---|
-| [Route inventory](./route-inventory.md) | Application routes, page families, and source entry points |
-| [Core form specifications](./core-form-specifications.md) | First source-derived field and section pass for Contact, Property, Activity, Requirement, and Tenancy forms |
-| [Dashboard](./dashboard.md) | Dashboard widgets, drill-downs, calendar, tasks, and notifications |
-| [Contact](./contact.md) | Contact search, duplicate check, create, edit, view, and relationships |
-| [Property](./property.md) | Property search, add/edit, hierarchy, attributes, and view |
-| [Activity](./activity.md) | Activity search, context-sensitive forms, state changes, and view |
-| [Requirement](./requirement.md) | Requirement search, form, matching, and progression |
-| [Tenancy](./tenancy.md) | Tenancy search, form, progression, renewal, and view |
-| [Company](./company.md) | Company search, create/edit, view, and related lists |
-| [Offer](./offer.md) | Offer add/edit, view, preview, and status behavior |
-| [Instruction, pitch, and referral](./instruction-pitch-referral.md) | Search, edit/view, and action-card workflows |
-| [Marketing lists, reports, and administration](./marketing-reports-administration.md) | Marketing-list, report, administration, and configuration screens |
-| [Property asset pages](./property-assets.md) | Development, building, estate, phase, and portfolio screens |
 | [Quick create, preferences, and outcomes](./quick-create-preferences-outcomes.md) | Cross-domain creation, user preferences, and route outcomes |
+| [Core form specifications](./core-form-specifications.md) | First source-derived field and section pass for Contact, Property, Activity, Requirement, and Tenancy forms |
 | [Control catalogue](../control-catalogue.md) | Framework-neutral reusable control contracts |
 | [Interaction and validation matrix](../interaction-validation-matrix.md) | Cross-domain lifecycle, validation, state, and feedback behavior |
+| [Route inventory](./route-inventory.md) | Application routes, page families, and source entry points |
 | [P1 page-contract coverage](../p1-page-contract-coverage.md) | Coverage matrix for routed page responsibilities and interaction surfaces |
 | [P2 field catalogue](../p2-field-catalogue.md) | Source-derived field families, conditions, and validation rules |
 

@@ -1,6 +1,6 @@
 # Hub GUI documentation
 
-## Purpose
+## Start here
 
 This directory documents the existing Hub user interface as a product and
 interaction specification. It intentionally describes screens, navigation,
@@ -14,28 +14,46 @@ C:\Source\Devops\KnightFrank.hub\src\KnightFrank.Antares.Angular
 ```
 
 It records implemented behavior, not necessarily approved future business
-behavior. The product and subject-matter review items in
+behavior. Product and subject-matter review items in
 [traceability and open questions](./traceability-and-open-questions.md) remain
 important.
 
+## Browse the page specifications
+
+[Page specifications](./pages/README.md) is the domain-organized index of
+routes, screen contracts, and coverage status.
+
 ## Document set
+
+### Product and interaction contracts
 
 | Document | Contents |
 |---|---|
 | [Parity specification](./PARITY-SPECIFICATION.md) | Rules for producing a faithful replacement from the vault |
-| [Layout and sizing](./layout-and-sizing.md) | Measured shell dimensions and layout conventions |
-| [P3 visual contract](./p3-visual-contract.md) | Framework-neutral visual, layout, responsive, and feedback contract |
-| [Page specifications](./pages/README.md) | Page-by-page parity inventory and coverage |
 | [Navigation and access](./navigation-and-access.md) | Application shell, navigation, recent-item drawers, routes, and role visibility |
-| [Screen catalogue](./screen-catalogue.md) | Screen families and the responsibilities of each domain area |
+| [Screen catalogue](./screen-catalogue.md) | Screen families and responsibilities of each domain area |
 | [User interactions and workflows](./user-interactions-and-workflows.md) | Search, edit, state changes, documents, matching, communications, and dashboard behavior |
 | [Shared UI and feedback](./shared-ui-and-feedback.md) | Reusable controls, layout conventions, loading, errors, notifications, and responsive behavior |
-| [API interaction contract](./api-interaction-contract.md) | UI-to-service interaction patterns and the data needed by replacement screens |
+| [API interaction contract](./api-interaction-contract.md) | UI-to-service patterns and data needed by replacement screens |
 | [Validation schema inventory](./validation-schema-inventory.md) | Source-derived control schemas, validation families, and P2 completion rules |
+
+### Visual and page-level specifications
+
+| Document | Contents |
+|---|---|
+| [Page specifications](./pages/README.md) | Domain-organized page inventory and specification status |
+| [Layout and sizing](./layout-and-sizing.md) | Measured shell dimensions and layout conventions |
+| [P3 visual contract](./p3-visual-contract.md) | Framework-neutral visual, layout, responsive, and feedback contract |
 | [P1 page-contract coverage](./p1-page-contract-coverage.md) | Coverage matrix for routed page responsibilities and interaction surfaces |
 | [P2 field catalogue](./p2-field-catalogue.md) | Source-derived field families, conditions, and validation rules |
-| [Traceability and open questions](./traceability-and-open-questions.md) | Source evidence, confidence levels, and items requiring product or UX confirmation |
+
+### Evidence and review
+
+| Document | Contents |
+|---|---|
 | [Screenshot evidence](./screenshot-evidence.md) | Supplied pre-production captures and visual parity observations |
+| [Traceability and open questions](./traceability-and-open-questions.md) | Source evidence, confidence levels, and items requiring product or UX confirmation |
+| [Non-Angular portability proof](./non-angular-portability-proof.md) | Standalone prototype scope, assumptions, and validation |
 
 ## Replacement implementation principle
 
