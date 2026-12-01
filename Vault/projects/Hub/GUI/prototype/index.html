@@ -31,7 +31,7 @@
 
       button, input, select, textarea { font: inherit; }
       button { cursor: pointer; }
-      button:focus-visible, input:focus-visible, select:focus-visible {
+      button:focus-visible, input:focus-visible, select:focus-visible, .documentation-link:focus-visible {
         outline: 3px solid #155283;
         outline-offset: 2px;
       }
@@ -45,8 +45,9 @@
       .nav-group { display: grid; gap: 4px; }
       .nav-group-items { display: grid; gap: 4px; margin-left: 10px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.4); }
       .workspace { min-width: 0; }
-      .topbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px var(--inset); background: white; border-bottom: 1px solid var(--outline); }
+      .topbar { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 12px var(--inset); background: white; border-bottom: 1px solid var(--outline); }
       .environment { color: #555; }
+      .documentation-link { color: var(--primary-dark); font-weight: 600; white-space: nowrap; }
       main { padding: var(--inset); }
       .notice { margin-bottom: 16px; padding: 10px 12px; border-left: 4px solid var(--primary); background: #fff; }
       .page-header, .toolbar, .tabs, .actions, .inline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -128,6 +129,7 @@
         <header class="topbar">
           <span class="environment">Contract-only portability proof</span>
           <span>Framework: HTML, CSS, vanilla JavaScript</span>
+          <a class="documentation-link" href="../">Back to GUI documentation</a>
         </header>
         <main id="content" tabindex="-1">
           <p role="status">Loading the versioned GUI contract…</p>

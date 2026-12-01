@@ -7,10 +7,10 @@ The versioned contract is consumed by a standalone
 Bootstrap, Angular Material, generated client, authentication, or backend
 dependency. It demonstrates Dashboard plus the Contact Search, Duplicate Check,
 and Create Contact routes, along with Company Search, duplicate check, and
-create. The Properties menu includes Search and Create navigation entries;
-those property workflows are not interactive in this prototype. Contact and
-Company response/lookup scenarios are synthetic fixtures; the proof is not a
-replacement GUI and does not persist data.
+create. The Properties menu also provides Search, pre-create duplicate check,
+and Create flows. Contact, Company, and Property response/lookup scenarios are
+synthetic fixtures; the proof is not a replacement GUI and does not persist
+data.
 
 The proof reads the versioned JSON instance at runtime. It demonstrates the
 documented shell, responsive columns, source design tokens, dashboard
@@ -22,8 +22,10 @@ context-specific validation, duplicate resolution, and simulated create
 success/error. The Company flow demonstrates search filters and hierarchy
 markers, name-based duplicate-check match/empty/error outcomes, create-form
 required fields and role/fund variants, registration-number strong-match
-resolution, and simulated create success/error. Every Contact and Company
-operation is disconnected; Property operations are simulated locally as well.
+resolution, and simulated create success/error. Property Search supports
+synthetic outcomes, filters, list/map preview, paging, and query prepopulation;
+the address check and property form cover duplicates, conditional development
+fields, and simulated create outcomes. All operations are disconnected;
 Dashboard save remains disabled.
 
 ## Validation
@@ -31,7 +33,9 @@ Dashboard save remains disabled.
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
   parses with 856 paths and 953 operations; all 14 referenced operation IDs
-  resolve.
+  resolve. MkDocs copies the prototype and its JSON contract as static files;
+  the header launcher targets the generated prototype page, and the prototype
+  header links back to the GUI documentation page.
 - Browser checks exercised all Dashboard contexts, the task-list toggle, widget
   add/remove/cancel, Contact Search data/empty/error results, duplicate-search
   validation and match/empty/error results, candidate prepopulation, Middle
@@ -41,15 +45,13 @@ Dashboard save remains disabled.
   results. Company checks exercised search data/empty/error, duplicate
   validation and match/empty/error, name prepopulation, required category,
   role- and fund-dependent fields, registration strong-match confirmation,
-  simulated create success/error, and cancel. No `/api` request or JavaScript
-  page error was observed. At a 390px viewport, Contact, Company, and Property
-  forms fit without horizontal overflow. The Properties menu expands to working
-  synthetic Search, pre-create duplicate-check, and Create screens. Search
-  supports fixture-driven data/empty/error results, asset/area filters,
-  list/map-preview views, paging, and query prepopulation. The address check
-  supports match/empty/error outcomes; property creation covers required
-  fields, development-dependent requirements, duplicate resolution, and
-  simulated success/error with preserved values.
+  simulated create success/error, and cancel. Property checks exercised
+  SearchProperties data/empty/error, area/type filters, list/map views, paging,
+  widen search, address prepopulation, duplicate-check match/empty/error,
+  required-field validation, development-dependent fields, duplicate
+  resolution, and simulated create failure/retry/success. No `/api` request or
+  JavaScript page error was observed. At a 390px viewport, Contact, Company,
+  and Property forms fit without horizontal overflow.
 
 ## Assumptions recorded
 

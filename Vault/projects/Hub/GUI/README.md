@@ -23,6 +23,13 @@ important.
 [Page specifications](./pages/README.md) is the domain-organized index of
 routes, screen contracts, and coverage status.
 
+## Run the prototype
+
+Use **Run prototype** in the MkDocs header to open the standalone GUI. MkDocs
+publishes the prototype HTML and its versioned JSON contract as static files;
+the prototype needs no Angular runtime, backend, or authenticated API. Its
+header includes a link back to this GUI documentation page.
+
 ## Document set
 
 ### Product and interaction contracts

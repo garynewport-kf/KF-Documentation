@@ -1,0 +1,30 @@
+.md-prototype-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin: 0 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--md-primary-bg-color);
+  border-radius: 0.2rem;
+  color: var(--md-primary-bg-color);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.md-prototype-launch:hover,
+.md-prototype-launch:focus-visible {
+  background: var(--md-primary-bg-color);
+  color: var(--md-primary-fg-color);
+}
+
+@media screen and (max-width: 600px) {
+  .md-prototype-launch {
+    margin: 0 0.2rem;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.58rem;
+  }
+}
