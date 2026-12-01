@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hub GUI contract portability proof</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --primary: #bf0032;
+        --primary-dark: #c2002d;
+        --accent: #29313d;
+        --dashboard: #3a4556;
+        --surface: #ffffff;
+        --text: rgba(0, 0, 0, 0.87);
+        --outline: #c8c6c6;
+        --inset: 24px;
+        --body-font: Roboto, Arial, sans-serif;
+        --body-size: 12px;
+        --body-line: 20px;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        color: var(--text);
+        background: #f6f6f6;
+        font: 400 var(--body-size)/var(--body-line) var(--body-font);
+      }
+
+      button, input, select, textarea { font: inherit; }
+      button { cursor: pointer; }
+      button:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 3px solid #155283;
+        outline-offset: 2px;
+      }
+
+      .shell { min-height: 100vh; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+      .rail { padding: 20px 16px; background: var(--accent); color: white; }
+      .brand { display: block; margin-bottom: 24px; color: white; font-size: 18px; font-weight: 600; }
+      .rail nav { display: grid; gap: 8px; }
+      .rail button { padding: 10px 12px; border: 0; border-radius: 4px; background: transparent; color: white; text-align: left; }
+      .rail button[aria-current="page"] { background: var(--primary); }
+      .workspace { min-width: 0; }
+      .topbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px var(--inset); background: white; border-bottom: 1px solid var(--outline); }
+      .environment { color: #555; }
+      main { padding: var(--inset); }
+      .notice { margin-bottom: 16px; padding: 10px 12px; border-left: 4px solid var(--primary); background: #fff; }
+      .page-header, .toolbar, .tabs, .actions, .inline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .page-header { justify-content: space-between; margin-bottom: 16px; }
+      h1 { margin: 0; font-size: 20px; line-height: 32px; font-weight: 500; }
+      h2 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+      .toolbar { padding: 12px; background: var(--dashboard); color: white; }
+      .toolbar label { display: inline-flex; align-items: center; gap: 6px; }
+      .grid { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; margin-top: 16px; }
+      .card { min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--outline); border-radius: 4px; }
+      .widget { border-top: 4px solid var(--primary); }
+      .widget:nth-child(3n + 2) { border-top-color: #03a9f4; }
+      .widget:nth-child(3n) { border-top-color: #00b0a6; }
+      .muted { color: #555; }
+      .tabs { margin-bottom: 16px; border-bottom: 1px solid var(--outline); }
+      .tabs button { padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: transparent; }
+      .tabs button[aria-selected="true"] { border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+      .search-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+      .field { display: grid; gap: 4px; }
+      .field input, .field select, .field textarea, input[type="search"], select, textarea { min-height: 40px; width: 100%; padding: 8px; border: 1px solid #777; border-radius: 3px; background: white; }
+      .field textarea, textarea { min-height: 88px; resize: vertical; }
+      input[type="checkbox"], input[type="radio"] { width: auto; min-height: auto; }
+      .primary-button { border: 1px solid var(--primary); border-radius: 3px; padding: 8px 14px; color: white; background: var(--primary); }
+      .secondary-button { border: 1px solid #666; border-radius: 3px; padding: 8px 14px; color: var(--text); background: white; }
+      .status { min-height: 24px; margin-top: 12px; }
+      .status[data-state="error"], .error-message { color: #a00024; }
+      .status[data-state="success"] { color: #176b36; }
+      .filters { display: grid; grid-template-columns: repeat(2, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
+      .filters label { display: flex; align-items: center; gap: 8px; }
+      .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .contact-fieldsets { display: grid; gap: 12px; }
+      .field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+      .repeatable-list { display: grid; gap: 10px; margin: 12px 0; }
+      .repeatable-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; border: 1px solid var(--outline); background: white; }
+      .repeatable-item .field { min-width: 0; }
+      .inline-field { display: flex; align-items: center; gap: 8px; }
+      .prototype-fixtures { margin: 12px 0; padding: 10px 12px; border: 1px dashed #777; background: #fff; }
+      .prototype-fixtures summary { cursor: pointer; font-weight: 600; }
+      .prototype-fixtures .field { margin-top: 10px; }
+      .required-marker { color: #a00024; }
+      .sticky-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--outline); background: rgba(255,255,255,.96); }
+      .widget-list { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+      .widget-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px; border: 1px solid var(--outline); background: white; }
+      .footer { margin-top: 24px; color: #555; }
+      .footer a { color: var(--primary-dark); }
+      [hidden] { display: none !important; }
+
+      @media (max-width: 959px) {
+        .shell { grid-template-columns: 68px minmax(0, 1fr); }
+        .rail { padding: 16px 8px; }
+        .brand { font-size: 0; }
+        .brand::first-letter { font-size: 18px; }
+        .rail button { overflow: hidden; white-space: nowrap; }
+        .grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
+      }
+
+      @media (max-width: 599px) {
+        .shell { display: block; }
+        .rail { padding: 8px; }
+        .brand { margin: 0 0 8px; font-size: 16px; }
+        .rail nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .topbar, main { padding: 12px; }
+        .grid, .search-grid, .contact-grid, .filters { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="shell">
+      <aside class="rail">
+        <strong class="brand">Hub</strong>
+        <nav aria-label="Proof navigation">
+          <button type="button" data-page="dashboard" aria-current="page">Dashboard</button>
+          <button type="button" data-page="contact-search">Contact Search</button>
+          <button type="button" data-page="contact-duplicate-check" aria-current="false">Duplicate check</button>
+          <button type="button" data-page="contact-add" aria-current="false">Create contact</button>
+        </nav>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <span class="environment">Contract-only portability proof</span>
+          <span>Framework: HTML, CSS, vanilla JavaScript</span>
+        </header>
+        <main id="content" tabindex="-1">
+          <p role="status">Loading the versioned GUI contract…</p>
+        </main>
+      </div>
+    </div>
+    <script>
+      const content = document.querySelector("#content");
+      const navButtons = [...document.querySelectorAll("[data-page]")];
+      let contract;
+      let activePage = "dashboard";
+      let draftWidgets = [];
+      let savedWidgets = [];
+      let editing = false;
+      let selectedScenario = "residential";
+      let contactSearchState = "idle";
+      let contactSearchOutcome = "data";
+      let contactSearchQuery = "";
+      let contactNegotiatorFilter = "All (runtime enum)";
+      let contactEmailDomain = false;
+      let duplicateQuery = {};
+      let duplicateState = "idle";
+      let duplicateResponseScenario = "empty";
+      let fixturePanelsOpen = {};
+      let contactDraft = createContactDraft();
+      let contactState = "editing";
+      let contactErrorMessage = "";
+      let strongMatchScenario = "none";
+      let createScenario = "success";
+      let contactUserContext = "standard";
+
+      function element(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+
+      function button(label, className, handler) {
+        const node = element("button", label, className);
+        node.type = "button";
+        node.addEventListener("click", handler);
+        return node;
+      }
+
+      function section(title, className) {
+        const node = element("section", undefined, className || "card");
+        node.setAttribute("aria-label", title);
+        node.append(element("h2", title));
+        return node;
+      }
+
+      function toggle(label, checked, onChange) {
+        const node = button(label, "secondary-button", () => {
+          node.setAttribute("aria-checked", node.getAttribute("aria-checked") !== "true" ? "true" : "false");
+          onChange(node.getAttribute("aria-checked") === "true");
+        });
+        node.setAttribute("role", "switch");
+        node.setAttribute("aria-checked", String(checked));
+        return node;
+      }
+
+      function render() {
+        content.replaceChildren();
+        const page = contract.pageContracts.find(item => item.id === activePage);
+        const titles = {
+          dashboard: "My dashboard",
+          "contact-search": "Contact search",
+          "contact-duplicate-check": "Duplicate check",
+          "contact-add": "Create contact",
+        };
+        const title = titles[activePage];
+        navButtons.forEach(node => node.setAttribute("aria-current", node.dataset.page === activePage ? "page" : "false"));
+        content.append(element("div", "Demonstration only: no authenticated API calls, personal data, or persistent changes.", "notice"));
+
+        const heading = element("div", undefined, "page-header");
+        heading.append(element("h1", title));
+        if (activePage === "dashboard") heading.append(button(editing ? "Exit editor" : "Edit dashboard", "secondary-button", toggleEditor));
+        content.append(heading);
+        content.append(element("p", page.regions.map(region => region.summary).join(" "), "muted"));
+
+        if (activePage === "dashboard") renderDashboard(page);
+        else if (activePage === "contact-search") renderContactSearch(page);
+        else if (activePage === "contact-duplicate-check") renderContactDuplicateCheck(page);
+        else renderContactAdd(page);
+
+        const footer = element("p", undefined, "footer");
+        footer.append(document.createTextNode("Contract: "));
+        const link = element("a", "ui-contract.v1.json");
+        link.href = "../specification/ui-contract.v1.json";
+        footer.append(link);
+        content.append(footer);
+      }
+
+      function renderDashboard(page) {
+        const scenario = element("label", "Test context (proof only): ");
+        const select = element("select");
+        select.setAttribute("aria-label", "Test context (proof only)");
+        page.portabilityFixture.testContexts.forEach(context => {
+          const option = element("option", context.label);
+          option.value = context.id;
+          select.append(option);
+        });
+        select.value = selectedScenario;
+        select.addEventListener("change", () => {
+          selectedScenario = select.value;
+          render();
+        });
+        scenario.append(select);
+        const toolbar = element("div", undefined, "toolbar");
+        toolbar.append(scenario);
+
+        if (selectedScenario === "residential") {
+          const kpi = element("label");
+          kpi.append(toggle("Show KPIs", true, visible => {
+            document.querySelector("#kpi-region").hidden = !visible;
+          }));
+          toolbar.append(kpi);
+          toolbar.append(toggle("Task list mode", false, enabled => {
+            document.querySelector("#task-region").hidden = !enabled;
+          }));
+        } else {
+          ["Market", "Sector"].forEach(label => {
+            const field = element("label", label + " ");
+            const option = element("select");
+            option.setAttribute("aria-label", label);
+            ["All (runtime option)", "Example option"].forEach(value => option.append(element("option", value)));
+            field.append(option);
+            toolbar.append(field);
+          });
+          if (selectedScenario === "commercial-agency") {
+            const field = element("label", "Service line ");
+            const option = element("select");
+            option.setAttribute("aria-label", "Commercial Agency service line");
+            ["All (runtime option)", "Example option"].forEach(value => option.append(element("option", value)));
+            field.append(option);
+            toolbar.append(field);
+          }
+        }
+        toolbar.append(toggle("Currency: GBP (example)", true, () => {}));
+        toolbar.append(button("Refresh widgets", "secondary-button", () => announce("Refresh is not connected in this proof.")));
+        content.append(toolbar);
+
+        const kpiRegion = section("KPI report region", "card");
+        kpiRegion.id = "kpi-region";
+        kpiRegion.append(element("p", "Report URL and authorization are runtime dependencies; no report is embedded."));
+        content.append(kpiRegion);
+
+        const taskRegion = section("Task list region", "card");
+        taskRegion.id = "task-region";
+        taskRegion.hidden = true;
+        taskRegion.append(element("p", "Categories must be loaded for the current service line."));
+        content.append(taskRegion);
+
+        const widgetSection = section("Widget editor", "card");
+        const actions = element("div", undefined, "actions");
+        if (editing) {
+          actions.append(button("Add widget", "secondary-button", addWidget));
+          actions.append(button("Reset to default", "secondary-button", resetWidgets));
+          actions.append(button("Cancel changes", "secondary-button", cancelEdit));
+          const save = button("Save changes", "primary-button", () => announce("Not connected: no layout was persisted."));
+          save.disabled = true;
+          save.title = "The proof has no authenticated persistence API.";
+          actions.append(save);
+        }
+        widgetSection.append(actions);
+        const list = element("ul", undefined, "widget-list");
+        draftWidgets.forEach((name, index) => {
+          const row = element("li");
+          row.append(element("span", name));
+          row.append(element("span", editing ? "Edit mode" : "Preview only", "muted"));
+          if (editing) row.append(button("Remove", "secondary-button", () => {
+            draftWidgets.splice(index, 1);
+            render();
+          }));
+          list.append(row);
+        });
+        widgetSection.append(list);
+        widgetSection.append(element("p", "Widget data, counters, and drill-downs are not mocked; each widget has independent runtime states.", "muted"));
+        content.append(widgetSection);
+        const status = element("p", "No live dashboard data requested.", "status");
+        status.id = "proof-status";
+        status.setAttribute("aria-live", "polite");
+        content.append(status);
+      }
+
+      function renderContactSearch(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchContacts outcome", fixture.responseScenarios, contactSearchOutcome, value => {
+            contactSearchOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          runContactSearch(page);
+        });
+        const fields = element("div", undefined, "search-grid");
+        const queryField = element("label", undefined, "field");
+        queryField.append(element("span", "Contact name, email address or phone number"));
+        const query = element("input");
+        query.type = "search";
+        query.name = "searchQuery";
+        query.id = "search-query";
+        query.autocomplete = "off";
+        query.value = contactSearchQuery;
+        query.addEventListener("input", () => { contactSearchQuery = query.value; });
+        queryField.append(query);
+        fields.append(queryField);
+        const negotiator = element("label", undefined, "field");
+        negotiator.append(element("span", "Negotiator quick filter"));
+        const negotiatorSelect = element("select");
+        negotiatorSelect.setAttribute("aria-label", "Negotiator quick filter");
+        ["All (runtime enum)", "My", "Team"].forEach(value => negotiatorSelect.append(element("option", value)));
+        negotiatorSelect.value = contactNegotiatorFilter;
+        negotiatorSelect.addEventListener("change", () => {
+          contactNegotiatorFilter = negotiatorSelect.value;
+          runContactSearch(page);
+        });
+        negotiator.append(negotiatorSelect);
+        fields.append(negotiator);
+        form.append(fields);
+        const controls = element("div", undefined, "actions");
+        controls.append(button("Filters", "secondary-button", () => {
+          const panel = document.querySelector("#filter-panel");
+          panel.hidden = !panel.hidden;
+        }));
+        const domain = element("label");
+        const checkbox = element("input");
+        checkbox.type = "checkbox";
+        checkbox.id = "email-domain";
+        checkbox.checked = contactEmailDomain;
+        checkbox.addEventListener("change", () => {
+          contactEmailDomain = checkbox.checked;
+          runContactSearch(page);
+        });
+        domain.append(checkbox, document.createTextNode("Display all contacts at this email domain"));
+        controls.append(domain);
+        const submit = element("button", "Search", "primary-button");
+        submit.type = "submit";
+        submit.disabled = contactSearchState === "loading";
+        controls.append(submit);
+        form.append(controls);
+        content.append(form);
+
+        const panel = section("Search filters", "card");
+        panel.id = "filter-panel";
+        panel.hidden = true;
+        const filterList = element("div", undefined, "filters");
+        page.portabilityFixture.filterFields.forEach(label => {
+          const item = element("label");
+          const input = element("input");
+          input.type = "checkbox";
+          item.append(input, document.createTextNode(label));
+          filterList.append(item);
+        });
+        panel.append(filterList);
+        content.append(panel);
+
+        const results = section("Search results", "card");
+        if (contactSearchState === "idle") {
+          results.append(element("p", "Search has not been executed. The API is intentionally disconnected in this proof."));
+        } else if (contactSearchState === "loading") {
+          results.append(element("p", "SearchContacts is in progress (simulated)."));
+        } else if (contactSearchState === "empty") {
+          results.append(element("p", "No contacts matched these criteria (simulated)."));
+        } else if (contactSearchState === "error") {
+          results.append(element("p", "SearchContacts failed (simulated). Search criteria are preserved.", "error-message"));
+        } else {
+          const match = fixture.syntheticResult;
+          const row = element("div", undefined, "repeatable-item");
+          const summary = element("div", undefined, "field");
+          summary.append(element("strong", match.displayName));
+          summary.append(element("span", `Email: ${match.email}`));
+          summary.append(element("span", `Telephone: ${match.telephone}`));
+          row.append(summary);
+          row.append(button("Open synthetic contact", "secondary-button", () => {
+            announce("GetContact is not connected; this row is a synthetic fixture.");
+          }));
+          results.append(row);
+        }
+        results.append(button("Create new contact", "secondary-button", () => navigateTo("contact-duplicate-check")));
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchContacts");
+        const statusText = contactSearchState === "loading"
+          ? `${operation.operationId}: loading (simulated)`
+          : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+        setStatus(content, statusText, contactSearchState === "error" ? "error" : "info");
+      }
+
+      function runContactSearch(page) {
+        contactSearchState = "loading";
+        render();
+        window.setTimeout(() => {
+          contactSearchState = contactSearchOutcome;
+          if (activePage === page.id) render();
+        }, 120);
+      }
+
+      function createContactDraft(candidate = {}) {
+        const blankPhone = () => ({ number: "", description: "", primary: false });
+        return {
+          title: "",
+          firstName: candidate.firstName || "",
+          lastName: candidate.lastName || "",
+          fairProcessingNotice: "",
+          directMarketingConsent: "",
+          sensitive: false,
+          lockToNegotiators: false,
+          addresses: { Residential: [], Business: [] },
+          businessHistory: [],
+          relationship: "",
+          negotiators: [],
+          phones: { Home: [blankPhone()], Business: [blankPhone()], Mobile: [blankPhone()] },
+          emails: [{ email: "", description: "", primary: true }],
+          importantInformation: "",
+          profile: {},
+          salutations: {},
+          social: {},
+        };
+      }
+
+      function labelFor(control) {
+        const labels = {
+          "CONTACT.SEARCHANDSELECT.CONTACT_NAME": "Contact name",
+          "CONTACT.SEARCHANDSELECT.PHONE": "Phone numbers",
+          "CONTACT.SEARCHANDSELECT.EMAIL": "Email addresses",
+          "CONTACT.SEARCHANDSELECT.COMPANY_NAME": "Company name or registration number",
+          "CONTACT.SEARCHANDSELECT.LOCATION": "Location",
+          "CONTACT.SEARCHANDSELECT.NEGOTIATOR.FIND": "Negotiator",
+          "CONTACT.TITLE": "Title",
+          "CONTACT.FIRSTNAME": "First name",
+          "CONTACT.LASTNAME": "Last name",
+          "CONTACT.PROFILE.FAIR_PROCESSING_NOTICE": "Fair processing notice",
+          "CONTACT.COMMON.IMPORTANT_INFORMATION": "Important information",
+          "COMMON.SENSITIVE": "Sensitive",
+          "COMMON.IS_LOCKED_TO_NEGOTIATORS": "Lock to negotiators",
+          "COMMON.ALTERNATIVE_VERSION": "Alternative name",
+          "CONTACT.SEARCHANDSELECT.CREATE_NEW_CONTACT": "Create new contact",
+          "COMMON.SEARCH.SEARCH_BUTTON": "Search",
+          "COMMON.SAVE": "Save",
+          "COMMON.CANCEL": "Cancel",
+          "CONTACT.MANAGEMENT_RELATIONSHIPS.MY_RELATIONSHIP": "My relationship",
+        };
+        const key = control.labelKey || control.label || control.id || "";
+        if (labels[key]) return labels[key];
+        return key.split(".").pop().replace(/[-_]/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+      }
+
+      function appendTextField(parent, id, label, options = {}) {
+        const wrapper = element("label", undefined, "field");
+        wrapper.htmlFor = id;
+        const labelNode = element("span");
+        labelNode.append(document.createTextNode(label));
+        if (options.required) labelNode.append(element("span", " *", "required-marker"));
+        wrapper.append(labelNode);
+        const input = element(options.multiline ? "textarea" : "input");
+        input.id = id;
+        input.name = id;
+        if (!options.multiline) input.type = options.type || "text";
+        if (options.required) input.required = true;
+        if (options.maxLength) input.maxLength = options.maxLength;
+        if (options.placeholder) input.placeholder = options.placeholder;
+        input.value = options.value || "";
+        if (options.disabled) input.disabled = true;
+        if (options.onInput) input.addEventListener("input", () => options.onInput(input.value));
+        wrapper.append(input);
+        if (options.help) wrapper.append(element("span", options.help, "muted"));
+        parent.append(wrapper);
+        return input;
+      }
+
+      function appendCheckbox(parent, id, label, checked, onChange, help) {
+        const wrapper = element("label", undefined, "inline-field");
+        const input = element("input");
+        input.type = "checkbox";
+        input.id = id;
+        input.checked = Boolean(checked);
+        input.addEventListener("change", () => onChange(input.checked));
+        wrapper.append(input, document.createTextNode(label));
+        if (help) wrapper.append(element("span", help, "muted"));
+        parent.append(wrapper);
+        return input;
+      }
+
+      function appendRuntimeSelect(parent, id, label, value, onChange, required = false, settings = {}) {
+        const wrapper = element("label", undefined, "field");
+        wrapper.htmlFor = id;
+        const labelNode = element("span", label + (required ? " *" : ""));
+        wrapper.append(labelNode);
+        const select = element("select");
+        select.id = id;
+        select.name = id;
+        if (required) select.required = true;
+        if (settings.multiple) select.multiple = true;
+        if (settings.size) select.size = settings.size;
+        if (settings.disabled) select.disabled = true;
+        const placeholder = element("option", "Options supplied at runtime (not loaded)");
+        placeholder.value = "";
+        select.append(placeholder);
+        select.value = value || "";
+        if (onChange) select.addEventListener("change", () => onChange(select.value));
+        wrapper.append(select);
+        parent.append(wrapper);
+        return select;
+      }
+
+      function renderFixtureSelect(parent, label, items, selected, onChange) {
+        const wrapper = element("label", undefined, "field");
+        wrapper.append(element("span", label));
+        const select = element("select");
+        select.setAttribute("aria-label", label);
+        items.forEach(item => {
+          const option = element("option", item.label);
+          option.value = item.id;
+          select.append(option);
+        });
+        select.value = selected;
+        select.addEventListener("change", () => onChange(select.value));
+        wrapper.append(select);
+        parent.append(wrapper);
+      }
+
+      function renderFixturePanel(title, controls) {
+        const details = element("details", undefined, "prototype-fixtures");
+        details.open = Boolean(fixturePanelsOpen[activePage]);
+        const summary = element("summary", title);
+        summary.addEventListener("click", event => {
+          event.preventDefault();
+          details.open = !details.open;
+          fixturePanelsOpen[activePage] = details.open;
+        });
+        details.append(summary);
+        controls(details);
+        return details;
+      }
+
+      function setStatus(parent, message, state = "info") {
+        const status = element("p", message, `status ${state === "error" ? "error-message" : ""}`);
+        status.id = "proof-status";
+        status.setAttribute("role", state === "error" ? "alert" : "status");
+        status.dataset.state = state;
+        status.setAttribute("aria-live", state === "error" ? "assertive" : "polite");
+        parent.append(status);
+        return status;
+      }
+
+      function renderContactDuplicateCheck(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchSelect outcome", fixture.responseScenarios, duplicateResponseScenario, value => {
+            duplicateResponseScenario = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          duplicateState = "loading";
+          render();
+          window.setTimeout(() => {
+            duplicateState = duplicateResponseScenario;
+            render();
+          }, 120);
+        });
+        const fields = element("div", undefined, "contact-grid");
+        const fieldControls = page.controls.filter(control =>
+          ["text", "multi-value-text", "company-search", "user-search"].includes(control.kind)
+        );
+        fieldControls.forEach(control => {
+          const id = control.id;
+          appendTextField(fields, id, labelFor(control), {
+            required: Boolean(control.required),
+            maxLength: control.maxLength,
+            value: duplicateQuery[id],
+            placeholder: control.kind.includes("search") ? "Lookup options supplied at runtime" : "",
+            onInput: value => { duplicateQuery[id] = value; },
+          });
+        });
+        form.append(fields);
+        const actions = element("div", undefined, "actions");
+        const searchControl = page.controls.find(control => control.id === "search-duplicates");
+        const submit = element("button", labelFor(searchControl), "primary-button");
+        submit.type = "submit";
+        submit.disabled = duplicateState === "loading";
+        actions.append(submit);
+        form.append(actions);
+        content.append(form);
+
+        const results = section("Duplicate-check results", "card");
+        if (duplicateState === "idle") {
+          results.append(element("p", "Enter a contact name and submit to view the configured response scenario."));
+        } else if (duplicateState === "loading") {
+          results.append(element("p", "SearchSelect is in progress (simulated)."));
+        } else if (duplicateState === "error") {
+          results.append(element("p", "SearchSelect failed (simulated). Search criteria are preserved.", "error-message"));
+        } else if (duplicateState === "matches") {
+          const match = fixture.syntheticMatch;
+          const row = element("div", undefined, "repeatable-item");
+          row.append(element("span", match.displayName));
+          row.append(button("Continue with this candidate", "secondary-button", () => navigateTo("contact-add", match)));
+          results.append(row);
+          results.append(button("Create new contact", "primary-button", () => navigateTo("contact-add")));
+        } else {
+          results.append(element("p", "No potential matches were found (simulated)."));
+          results.append(button("Create new contact", "primary-button", () => navigateTo("contact-add")));
+        }
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchSelect");
+        setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`);
+      }
+
+      function renderContactAdd(page) {
+        if (contactState === "saved") {
+          const confirmation = section("Prototype create result", "card");
+          confirmation.append(element("p", "CreateContact succeeded in the prototype fixture only. No API request was sent and no record was persisted."));
+          confirmation.append(button("Start another contact", "secondary-button", () => navigateTo("contact-add")));
+          confirmation.append(button("Return to duplicate check", "secondary-button", returnToDuplicateCheck));
+          content.append(confirmation);
+          return;
+        }
+
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only scenarios (no API request)", panel => {
+          renderFixtureSelect(panel, "User context fixture", fixture.userContexts, contactUserContext, value => {
+            contactUserContext = value;
+            contactState = "editing";
+            contactErrorMessage = "";
+            render();
+          });
+          renderFixtureSelect(panel, "Simulated SearchStrongMatch outcome", fixture.strongMatchScenarios, strongMatchScenario, value => {
+            strongMatchScenario = value;
+          });
+          renderFixtureSelect(panel, "Simulated CreateContact outcome", fixture.createScenarios, createScenario, value => {
+            createScenario = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        if (contactState === "duplicate-resolution") {
+          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
+          duplicate.append(element("p", fixture.syntheticMatch.displayName));
+          duplicate.append(element("p", "Review the match before continuing. This result is synthetic and is not a real contact."));
+          duplicate.append(button("Proceed with simulated creation", "primary-button", simulateCreate));
+          duplicate.append(button("Return to editing", "secondary-button", () => {
+            contactState = "editing";
+            render();
+          }));
+          content.append(duplicate);
+        } else if (contactState === "checking-duplicates") {
+          setStatus(content, "SearchStrongMatch is in progress (simulated).");
+        } else if (contactState === "creating") {
+          setStatus(content, "CreateContact is in progress (simulated).");
+        } else if (contactState === "error") {
+          setStatus(content, contactErrorMessage || "The selected operation failed (simulated). Entered values are preserved.", "error");
+        }
+
+        const form = element("form", undefined, "contact-fieldsets");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          submitContactForm(form);
+        });
+
+        const identity = section("Identity and consent", "card");
+        const titleControl = page.controls.find(control => control.id === "contact-title");
+        const firstNameControl = page.controls.find(control => control.id === "contact-first-name");
+        const lastNameControl = page.controls.find(control => control.id === "contact-last-name");
+        appendTextField(identity, "contact-title", labelFor(titleControl), {
+          required: titleControl.required,
+          maxLength: titleControl.maxLength,
+          value: contactDraft.title,
+          placeholder: "Contact title lookup (runtime data not loaded)",
+          onInput: value => { contactDraft.title = value; },
+        });
+        appendTextField(identity, "contact-first-name", labelFor(firstNameControl), {
+          maxLength: firstNameControl.maxLength,
+          value: contactDraft.firstName,
+          onInput: value => { contactDraft.firstName = value; },
+        });
+        appendTextField(identity, "contact-last-name", labelFor(lastNameControl), {
+          required: lastNameControl.required,
+          maxLength: lastNameControl.maxLength,
+          value: contactDraft.lastName,
+          onInput: value => { contactDraft.lastName = value; },
+        });
+        if (contactUserContext !== "middle-east") {
+          const control = page.controls.find(item => item.id === "fair-processing-notice");
+          appendRuntimeSelect(identity, control.id, labelFor(control), contactDraft.fairProcessingNotice, value => {
+            contactDraft.fairProcessingNotice = value;
+          });
+        }
+        if (contactUserContext === "consent-enabled") {
+          const control = page.controls.find(item => item.id === "direct-marketing-consent");
+          appendCheckbox(identity, control.id, "Direct marketing consent", contactDraft.directMarketingConsent, value => {
+            contactDraft.directMarketingConsent = value;
+          }, control.visibleWhen);
+        }
+        const sensitive = page.controls.find(item => item.id === "contact-sensitive");
+        appendCheckbox(identity, sensitive.id, labelFor(sensitive), contactDraft.sensitive, value => {
+          contactDraft.sensitive = value;
+        });
+        const alternativeNameButton = button("Alternative name", "secondary-button", () => {
+          contactDraft.showAlternativeName = !contactDraft.showAlternativeName;
+          render();
+        });
+        identity.append(alternativeNameButton);
+        if (contactDraft.showAlternativeName) {
+          appendTextField(identity, "alternative-first-name", "Alternative first name", {
+            value: contactDraft.alternativeFirstName,
+            onInput: value => { contactDraft.alternativeFirstName = value; },
+          });
+          appendTextField(identity, "alternative-last-name", "Alternative last name", {
+            required: true,
+            value: contactDraft.alternativeLastName,
+            onInput: value => { contactDraft.alternativeLastName = value; },
+          });
+        }
+        form.append(identity);
+
+        const detailsGrid = element("div", undefined, "contact-grid");
+        const leftColumn = element("div", undefined, "contact-fieldsets");
+        const rightColumn = element("div", undefined, "contact-fieldsets");
+        renderAddressEditor(leftColumn, page.controls.find(item => item.id === "contact-addresses"), "Residential");
+        renderAddressEditor(leftColumn, page.controls.find(item => item.id === "contact-company-addresses"), "Business");
+        renderBusinessHistory(leftColumn, page.controls.find(item => item.id === "contact-business-history"));
+        renderNegotiators(leftColumn, page);
+        renderPhones(rightColumn, page.controls.find(item => item.id === "contact-telephones"));
+        renderEmails(rightColumn, page.controls.find(item => item.id === "contact-emails"));
+
+        const importantControl = page.controls.find(item => item.id === "important-information");
+        const important = section(labelFor(importantControl), "card");
+        appendTextField(important, importantControl.id, labelFor(importantControl), {
+          multiline: true,
+          value: contactDraft.importantInformation,
+          onInput: value => { contactDraft.importantInformation = value; },
+        });
+        rightColumn.append(important);
+        renderProfile(leftColumn, page.controls.find(item => item.id === "contact-profile"));
+        renderSalutations(rightColumn, page.controls.find(item => item.id === "contact-salutations"));
+        renderSocialLinks(rightColumn, page.controls.find(item => item.id === "contact-social-media"));
+        detailsGrid.append(leftColumn, rightColumn);
+        form.append(detailsGrid);
+
+        const footer = element("div", undefined, "sticky-actions");
+        footer.append(button("Cancel", "secondary-button", returnToDuplicateCheck));
+        const save = element("button", "Save", "primary-button");
+        save.type = "submit";
+        save.disabled = ["checking-duplicates", "creating", "duplicate-resolution"].includes(contactState);
+        footer.append(save);
+        form.append(footer);
+        content.append(form);
+      }
+
+      function renderAddressEditor(parent, control, category) {
+        const sectionNode = section(category === "Residential" ? "Residential addresses" : "Business addresses", "card");
+        const values = contactDraft.addresses[category];
+        const list = element("div", undefined, "repeatable-list");
+        values.forEach((value, index) => {
+          const row = element("div", undefined, "repeatable-item");
+          appendTextField(row, `${control.id}-${category}-${index}`, `${category} address (prototype text entry)`, {
+            multiline: true,
+            value,
+            help: "The production address editor uses a structured runtime address/property schema.",
+            onInput: next => { values[index] = next; },
+          });
+          row.append(button("Remove", "secondary-button", () => {
+            values.splice(index, 1);
+            render();
+          }));
+          list.append(row);
+        });
+        sectionNode.append(list);
+        sectionNode.append(button("Add address", "secondary-button", () => {
+          values.push("");
+          render();
+        }));
+        parent.append(sectionNode);
+      }
+
+      function renderBusinessHistory(parent, control) {
+        const history = section("Business history", "card");
+        const list = element("div", undefined, "repeatable-list");
+        contactDraft.businessHistory.forEach((value, index) => {
+          const row = element("div", undefined, "repeatable-item");
+          appendTextField(row, `${control.id}-${index}`, "Business history entry (prototype text entry)", {
+            multiline: true,
+            value,
+            onInput: next => { contactDraft.businessHistory[index] = next; },
+          });
+          row.append(button("Remove", "secondary-button", () => {
+            contactDraft.businessHistory.splice(index, 1);
+            render();
+          }));
+          list.append(row);
+        });
+        history.append(list);
+        history.append(button("Add business history", "secondary-button", () => {
+          contactDraft.businessHistory.push("");
+          render();
+        }));
+        parent.append(history);
+      }
+
+      function renderNegotiators(parent, page) {
+        const sectionNode = section("Negotiators", "card");
+        const relationshipControl = page.controls.find(item => item.id === "my-relationship");
+        appendRuntimeSelect(sectionNode, relationshipControl.id, labelFor(relationshipControl), contactDraft.relationship, value => {
+          contactDraft.relationship = value;
+        });
+        const lockControl = page.controls.find(item => item.id === "lock-to-negotiators");
+        appendCheckbox(sectionNode, lockControl.id, labelFor(lockControl), contactDraft.lockToNegotiators, value => {
+          contactDraft.lockToNegotiators = value;
+        }, "Visibility is runtime-configured; shown here as a prototype control.");
+        const list = element("div", undefined, "repeatable-list");
+        contactDraft.negotiators.forEach((value, index) => {
+          const row = element("div", "Negotiator lookup (runtime data not loaded)", "field-row");
+          const input = element("input");
+          input.type = "text";
+          input.value = value;
+          input.setAttribute("aria-label", `Other negotiator ${index + 1}`);
+          input.addEventListener("input", () => { contactDraft.negotiators[index] = input.value; });
+          row.prepend(input);
+          row.append(button("Remove", "secondary-button", () => {
+            contactDraft.negotiators.splice(index, 1);
+            render();
+          }));
+          list.append(row);
+        });
+        sectionNode.append(list);
+        sectionNode.append(button("Add negotiator", "secondary-button", () => {
+          contactDraft.negotiators.push("");
+          render();
+        }));
+        parent.append(sectionNode);
+      }
+
+      function renderPhones(parent, control) {
+        const phoneSection = section("Telephones", "card");
+        control.categories.forEach(category => {
+          const group = section(category, "card");
+          const list = element("div", undefined, "repeatable-list");
+          contactDraft.phones[category].forEach((phone, index) => {
+            const row = element("div", undefined, "repeatable-item");
+            appendTextField(row, `phone-${category}-${index}`, "Number", {
+              type: "tel",
+              value: phone.number,
+              onInput: value => { phone.number = value; },
+            });
+            appendTextField(row, `phone-description-${category}-${index}`, "Description", {
+              value: phone.description,
+              onInput: value => { phone.description = value; },
+            });
+            appendCheckbox(row, `phone-primary-${category}-${index}`, "Primary", phone.primary, checked => {
+              contactDraft.phones[category].forEach(item => { item.primary = false; });
+              phone.primary = checked;
+              render();
+            });
+            row.append(button("Remove", "secondary-button", () => {
+              contactDraft.phones[category].splice(index, 1);
+              render();
+            }));
+            list.append(row);
+          });
+          group.append(list);
+          group.append(button(`Add ${category.toLowerCase()} phone`, "secondary-button", () => {
+            contactDraft.phones[category].push({ number: "", description: "", primary: false });
+            render();
+          }));
+          phoneSection.append(group);
+        });
+        parent.append(phoneSection);
+      }
+
+      function renderEmails(parent, control) {
+        const emailSection = section("Emails", "card");
+        const list = element("div", undefined, "repeatable-list");
+        contactDraft.emails.forEach((email, index) => {
+          const row = element("div", undefined, "repeatable-item");
+          appendTextField(row, `email-${index}`, "Email address", {
+            type: "email",
+            value: email.email,
+            onInput: value => { email.email = value; },
+          });
+          appendTextField(row, `email-description-${index}`, "Description", {
+            value: email.description,
+            onInput: value => { email.description = value; },
+          });
+          appendCheckbox(row, `email-primary-${index}`, "Primary", email.primary, checked => {
+            contactDraft.emails.forEach(item => { item.primary = false; });
+            email.primary = checked;
+            render();
+          });
+          row.append(button("Remove", "secondary-button", () => {
+            contactDraft.emails.splice(index, 1);
+            render();
+          }));
+          list.append(row);
+        });
+        emailSection.append(list);
+        emailSection.append(button("Add email", "secondary-button", () => {
+          contactDraft.emails.push({ email: "", description: "", primary: false });
+          render();
+        }));
+        emailSection.append(element("p", `Consent method and direct-marketing consent are runtime-configured (${control.fields.slice(3).join(", ")}).`, "muted"));
+        parent.append(emailSection);
+      }
+
+      function renderProfile(parent, control) {
+        const profile = section("Profile", "card");
+        control.fields.forEach(field => {
+          if (field.kind === "checkbox") {
+            appendCheckbox(profile, field.id, field.label, contactDraft.profile[field.id], checked => {
+              contactDraft.profile[field.id] = checked;
+            });
+          } else if (field.kind === "checkbox-group") {
+            profile.append(element("p", `${field.label}: options supplied by ${field.optionsFrom}; lookup is not connected in this proof.`, "muted"));
+          } else if (field.kind === "multi-select") {
+            appendRuntimeSelect(profile, field.id, field.label || labelFor(field), "", null, false, {
+              multiple: true,
+              size: 3,
+              disabled: true,
+            });
+          } else if (field.kind === "enum-select" || field.kind === "typeahead") {
+            appendRuntimeSelect(profile, field.id, field.label || labelFor(field), contactDraft.profile[field.id], value => {
+              contactDraft.profile[field.id] = value;
+            });
+          } else {
+            appendTextField(profile, field.id, field.label || labelFor(field), {
+              value: contactDraft.profile[field.id],
+              onInput: value => { contactDraft.profile[field.id] = value; },
+            });
+          }
+        });
+        profile.append(element("p", "Lookup and enum options come from runtime data and are intentionally not invented or fetched here.", "muted"));
+        parent.append(profile);
+      }
+
+      function renderSalutations(parent, control) {
+        const details = element("details", undefined, "card");
+        details.open = true;
+        details.append(element("summary", "Salutations"));
+        control.fields.forEach(field => {
+          if (field.kind === "enum-select") {
+            appendRuntimeSelect(details, field.id, field.label, contactDraft.salutations[field.id], value => {
+              contactDraft.salutations[field.id] = value;
+            }, field.required);
+          } else {
+            appendTextField(details, field.id, field.label, {
+              required: Boolean(field.required),
+              multiline: field.kind === "text-area",
+              value: contactDraft.salutations[field.id],
+              onInput: value => { contactDraft.salutations[field.id] = value; },
+            });
+          }
+        });
+        parent.append(details);
+      }
+
+      function renderSocialLinks(parent, control) {
+        const social = section("Social media", "card");
+        control.fields.forEach(field => {
+          appendTextField(social, field.id, field.label, {
+            maxLength: field.maxLength,
+            value: contactDraft.social[field.id],
+            placeholder: "http://",
+            onInput: value => { contactDraft.social[field.id] = value; },
+          });
+        });
+        parent.append(social);
+      }
+
+      function normalizePhoneForDuplicate(value, diallingCodes) {
+        let phone = value || "";
+        if (phone.startsWith("(0)")) phone = `0${phone.slice(3)}`;
+        phone = phone.replace(/[(),]+/g, "");
+        if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
+        else if (phone.startsWith("0")) phone = phone.slice(1);
+        const diallingCode = [...diallingCodes].sort((a, b) => b.length - a.length)
+          .find(code => code && phone.startsWith(code));
+        if (diallingCode) phone = phone.slice(diallingCode.length);
+        return phone.replace(/[^a-zA-Z0-9]/g, "");
+      }
+
+      function normalizeEmailForDuplicate(value, domainSynonyms) {
+        const [name, domain] = value.split("@");
+        const synonyms = domainSynonyms.find(group => group.includes(domain));
+        return `${name}${synonyms ? synonyms[0] : domain}`;
+      }
+
+      function submitContactForm(form) {
+        if (!form.reportValidity()) return;
+        contactErrorMessage = "";
+        const validationFixtures = contract.pageContracts.find(item => item.id === "contact-add")
+          .portabilityFixture.validationFixtures;
+        const phones = Object.values(contactDraft.phones).flat().map(item => item.number.trim()).filter(Boolean);
+        const emails = contactDraft.emails.map(item => item.email.trim()).filter(Boolean);
+        const duplicatePhones = new Set(phones.map(value =>
+          normalizePhoneForDuplicate(value, validationFixtures.phoneDiallingCodes)
+        )).size !== phones.length;
+        const duplicateEmails = new Set(emails.map(value =>
+          normalizeEmailForDuplicate(value, validationFixtures.emailDomainSynonyms)
+        )).size !== emails.length;
+        if (duplicatePhones || duplicateEmails) {
+          contactState = "error";
+          contactErrorMessage = "Duplicate phone or email values must be resolved before saving (simulated validation).";
+          render();
+          return;
+        }
+        if (contactUserContext === "middle-east" && phones.length === 0 && emails.length === 0) {
+          contactState = "error";
+          contactErrorMessage = "Enter at least one phone number or email address for this user context.";
+          render();
+          return;
+        }
+        contactState = "checking-duplicates";
+        render();
+        window.setTimeout(() => {
+          if (strongMatchScenario === "error") {
+            contactState = "error";
+            contactErrorMessage = "SearchStrongMatch failed (simulated). Entered values are preserved.";
+          } else if (strongMatchScenario === "matches") {
+            contactState = "duplicate-resolution";
+          } else {
+            simulateCreate();
+            return;
+          }
+          render();
+        }, 120);
+      }
+
+      function simulateCreate() {
+        contactState = "creating";
+        render();
+        window.setTimeout(() => {
+          contactState = createScenario === "success" ? "saved" : "error";
+          contactErrorMessage = contactState === "error"
+            ? "CreateContact failed (simulated). Entered values are preserved."
+            : "";
+          render();
+        }, 120);
+      }
+
+      function navigateTo(pageId, candidate) {
+        if (pageId === "contact-add") {
+          contactDraft = createContactDraft(candidate || {});
+          contactState = "editing";
+          contactErrorMessage = "";
+        }
+        if (pageId === "contact-duplicate-check") duplicateState = "idle";
+        activePage = pageId;
+        editing = false;
+        render();
+      }
+
+      function returnToDuplicateCheck() {
+        activePage = "contact-duplicate-check";
+        editing = false;
+        render();
+      }
+
+      function toggleEditor() {
+        if (editing) {
+          cancelEdit();
+          return;
+        }
+        savedWidgets = [...draftWidgets];
+        editing = true;
+        render();
+      }
+
+      function addWidget() {
+        const available = contract.pageContracts.find(item => item.id === "dashboard").availableWidgetsObserved;
+        const next = available.find(name => !draftWidgets.includes(name));
+        if (next) draftWidgets.push(next);
+        render();
+      }
+
+      function resetWidgets() {
+        draftWidgets = [...contract.pageContracts.find(item => item.id === "dashboard").portabilityFixture.widgetInstances];
+        render();
+      }
+
+      function cancelEdit() {
+        draftWidgets = [...savedWidgets];
+        editing = false;
+        render();
+      }
+
+      function announce(message) {
+        const status = document.querySelector("#proof-status");
+        if (status) status.textContent = message;
+      }
+
+      async function start() {
+        try {
+          const response = await fetch("../specification/ui-contract.v1.json");
+          if (!response.ok) throw new Error(`Contract request failed: ${response.status}`);
+          contract = await response.json();
+          const tokens = contract.designTokens;
+          const bodyTypography = tokens.typography.body.split("/");
+          document.documentElement.style.setProperty("--primary", tokens.colors.primary);
+          document.documentElement.style.setProperty("--primary-dark", tokens.colors.primaryDarker);
+          document.documentElement.style.setProperty("--accent", tokens.colors.accentDarker);
+          document.documentElement.style.setProperty("--dashboard", tokens.colors.dashboardHeader);
+          document.documentElement.style.setProperty("--surface", tokens.colors.surfaceCard);
+          document.documentElement.style.setProperty("--text", tokens.colors.text);
+          document.documentElement.style.setProperty("--outline", tokens.colors.outlineVariant);
+          document.documentElement.style.setProperty("--inset", tokens.spacing.pageInset);
+          document.documentElement.style.setProperty("--body-font", tokens.typography.family);
+          document.documentElement.style.setProperty("--body-size", bodyTypography[0].trim());
+          document.documentElement.style.setProperty("--body-line", bodyTypography[1].trim());
+          draftWidgets = [...contract.pageContracts.find(item => item.id === "dashboard").portabilityFixture.widgetInstances];
+          savedWidgets = [...draftWidgets];
+          navButtons.forEach(node => node.addEventListener("click", () => navigateTo(node.dataset.page)));
+          render();
+        } catch (error) {
+          content.replaceChildren(element("p", error.message));
+          content.firstElementChild.setAttribute("role", "alert");
+        }
+      }
+
+      start();
+    </script>
+  </body>
+</html>

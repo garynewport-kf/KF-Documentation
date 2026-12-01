@@ -8,7 +8,7 @@ Visual evidence: [contacts search](Screenshots/Screenshot_Contacts_Search.jpeg),
 
 - `/contact` — search.
 - `/contact/check` — duplicate check before creation.
-- Contact add — create flow after the check.
+- `/contact/add` — create flow after the check.
 - Contact edit — edit an existing contact.
 - Contact view — profile and related records.
 
@@ -36,9 +36,32 @@ can also be opened from related records and shared selectors.
 
 ## Duplicate check
 
-The create path checks for likely duplicate contacts before allowing the full
-create form. The outcome can continue to an existing contact or create a new
-record.
+The create path starts at `/contact/check`. Contact name is required (maximum
+128 characters); phone, email, company, location, and negotiator criteria are
+available as configured. Search uses `POST /contacts/searchselect`
+(`SearchSelect`) and shows potential matches or no-match guidance. Choosing
+Create new contact navigates to `/contact/add` and can pass the selected
+candidate as prepopulation state.
+
+## Contact add
+
+The add form contains identity fields, addresses, negotiators, phone and email
+editors, important information, profile, salutations, and social links. Field
+visibility, activity, and requiredness are configured from the current user
+and contact context; do not infer requiredness from visibility. Consent and
+fair-processing behavior are also context-dependent.
+
+Before strong-match search, contact phone and email values are checked for
+duplicates. Phone comparison uses telephone normalization and runtime country
+dialling codes; email comparison canonicalizes configured domain synonyms.
+Middle East users must provide at least one non-empty phone or email. Exact
+field syntax rules remain control/runtime-schema dependent.
+
+Save then checks for strong contact matches with
+`POST /contacts/strongmatch`. Potential matches are presented for review before
+the create path continues. The actual write uses `POST /contacts`
+(`CreateContact`). Do not treat duplicate checking as a persistence operation.
+Cancel exits without creating the contact.
 
 ## Edit page
 
@@ -63,7 +86,8 @@ navigation according to the panel configuration.
 
 ## Validation and navigation
 
-- Phone/email validation runs before save.
+- Configured form validation and phone/email validation run before save.
+- Strong-match duplicate checking runs before the create operation.
 - CDD, portal, consent, relationship, and property operations can add
   warnings or validation.
 - Contact add/edit routes use dirty-navigation protection.

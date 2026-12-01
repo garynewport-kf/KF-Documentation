@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:knightfrank:hub:gui-contract:1",
+  "title": "Knight Frank Hub GUI Contract",
+  "type": "object",
+  "required": [
+    "contractVersion",
+    "contractStatus",
+    "source",
+    "routeCatalog",
+    "pageContracts",
+    "runtimeDependencies",
+    "localization",
+    "permissions",
+    "validationModel",
+    "designTokens",
+    "assets",
+    "accessibility",
+    "portabilityProof",
+    "p4"
+  ],
+  "properties": {
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "contractStatus": {
+      "enum": ["draft-source-derived", "approved"]
+    },
+    "source": {
+      "type": "object",
+      "required": ["product", "apiSnapshot", "snapshotDate"],
+      "properties": {
+        "product": { "type": "string" },
+        "apiSnapshot": { "type": "string" },
+        "snapshotDate": { "type": "string", "format": "date" }
+      }
+    },
+    "routeCatalog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "access", "contractRef"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "access": { "type": "string" },
+          "contractRef": { "type": "string" },
+          "coverage": { "type": "string" }
+        }
+      }
+    },
+    "pageContracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "route", "contractRef", "regions", "controls", "actions", "states", "evidence"],
+        "properties": {
+          "id": { "type": "string" },
+          "route": { "type": "string" },
+          "contractRef": { "type": "string" },
+          "regions": { "type": "array", "items": { "type": "object" } },
+          "controls": { "type": "array", "items": { "type": "object" } },
+          "actions": { "type": "array", "items": { "type": "object" } },
+          "conditions": { "type": "array", "items": { "type": "object" } },
+          "transitions": { "type": "array", "items": { "type": "object" } },
+          "operations": { "type": "array", "items": { "type": "object" } },
+          "states": { "type": "array", "items": { "type": "object" } },
+          "evidence": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "runtimeDependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "source", "consumers"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "source": { "type": "string" },
+          "consumers": { "type": "array", "items": { "type": "string" } },
+          "fallback": { "type": "string" }
+        }
+      }
+    },
+    "localization": {
+      "type": "object",
+      "required": ["strategy", "operations", "fallback"],
+      "properties": {
+        "strategy": { "type": "string" },
+        "operations": { "type": "array", "items": { "type": "object" } },
+        "fallback": { "type": "string" }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "rule", "source"],
+        "properties": {
+          "id": { "type": "string" },
+          "rule": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    },
+    "validationModel": {
+      "type": "object",
+      "required": ["client", "serverAuthority", "examples"],
+      "properties": {
+        "client": { "type": "string" },
+        "serverAuthority": { "type": "string" },
+        "examples": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "designTokens": {
+      "type": "object",
+      "required": ["colors", "typography", "spacing", "dimensions", "breakpoints", "responsiveRules", "visualStates"],
+      "properties": {
+        "colors": { "type": "object" },
+        "typography": { "type": "object" },
+        "spacing": { "type": "object" },
+        "dimensions": { "type": "object" },
+        "breakpoints": { "type": "object" },
+        "responsiveRules": { "type": "array", "items": { "type": "string" } },
+        "visualStates": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "sourcePath", "usage"],
+        "properties": {
+          "id": { "type": "string" },
+          "sourcePath": { "type": "string" },
+          "usage": { "type": "string" },
+          "status": { "type": "string" }
+        }
+      }
+    },
+    "accessibility": {
+      "type": "object",
+      "required": ["status", "targetStandard", "openDecisions"],
+      "properties": {
+        "status": { "enum": ["pending", "approved"] },
+        "targetStandard": { "type": ["string", "null"] },
+        "openDecisions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "portabilityProof": {
+      "type": "object",
+      "required": ["status", "implementation", "scope", "assumptions"],
+      "properties": {
+        "status": { "enum": ["not-started", "in-progress", "validated"] },
+        "implementation": { "type": "string" },
+        "scope": { "type": "array", "items": { "type": "string" } },
+        "assumptions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "p4": {
+      "type": "object",
+      "required": ["status", "reason"],
+      "properties": {
+        "status": { "enum": ["pending", "blocked", "complete"] },
+        "reason": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": true
+}

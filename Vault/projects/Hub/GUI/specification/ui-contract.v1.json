@@ -1,0 +1,492 @@
+{
+  "$schema": "./ui-contract.schema.json",
+  "contractVersion": "1.0.0",
+  "contractStatus": "draft-source-derived",
+  "source": {
+    "product": "Knight Frank Hub",
+    "apiSnapshot": "./openapi.v1.json",
+    "snapshotDate": "2026-12-01",
+    "notes": "Local development baseline. This is not a production or product-approved contract."
+  },
+  "routeCatalog": [
+    { "id": "dashboard", "path": "/dashboard", "access": "authenticated", "contractRef": "../pages/dashboard.md", "coverage": "detailed" },
+    { "id": "contact", "path": "/contact", "access": "authenticated", "contractRef": "../pages/contact.md", "coverage": "detailed" },
+    { "id": "contact-duplicate-check", "path": "/contact/check", "access": "authenticated", "contractRef": "../pages/contact.md#duplicate-check", "coverage": "source-derived" },
+    { "id": "contact-add", "path": "/contact/add", "access": "authenticated", "contractRef": "../pages/contact.md#contact-add", "coverage": "source-derived" },
+    { "id": "company", "path": "/company", "access": "authenticated", "contractRef": "../pages/company.md", "coverage": "source-derived" },
+    { "id": "property", "path": "/property", "access": "authenticated", "contractRef": "../pages/property.md", "coverage": "source-derived" },
+    { "id": "activity", "path": "/activity", "access": "authenticated", "contractRef": "../pages/activity.md", "coverage": "source-derived" },
+    { "id": "development", "path": "/development", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
+    { "id": "building", "path": "/building", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
+    { "id": "estate", "path": "/estate", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
+    { "id": "tenancy", "path": "/tenancy", "access": "authenticated", "contractRef": "../pages/tenancy.md", "coverage": "source-derived" },
+    { "id": "phase", "path": "/phase", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
+    { "id": "pitch", "path": "/pitch", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "instruction", "path": "/instruction", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "offer", "path": "/offer", "access": "authenticated", "contractRef": "../pages/offer.md", "coverage": "source-derived" },
+    { "id": "requirement", "path": "/requirement", "access": "authenticated", "contractRef": "../pages/requirement.md", "coverage": "source-derived" },
+    { "id": "portfolio", "path": "/portfolio", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
+    { "id": "referral", "path": "/referral", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "marketing-list", "path": "/marketingList", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "report", "path": "/report", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "administration", "path": "/administration", "access": "role-protected", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "configuration", "path": "/config", "access": "system-administrator", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "quick-create", "path": "/quick-create", "access": "authenticated", "contractRef": "../pages/quick-create-preferences-outcomes.md", "coverage": "source-derived" },
+    { "id": "preferences", "path": "/preferences", "access": "authenticated", "contractRef": "../pages/quick-create-preferences-outcomes.md", "coverage": "source-derived" },
+    { "id": "not-found", "path": "/notFound", "access": "route-outcome", "contractRef": "../navigation-and-access.md", "coverage": "source-derived" },
+    { "id": "no-access", "path": "/noAccess", "access": "route-outcome", "contractRef": "../navigation-and-access.md", "coverage": "source-derived" }
+  ],
+  "pageContracts": [
+    {
+      "id": "dashboard",
+      "route": "/dashboard",
+      "contractRef": "../pages/dashboard.md",
+      "regions": [
+        { "id": "application-shell", "role": "shell", "summary": "Authenticated navigation rail, environment/page toolbar, notification and profile controls." },
+        { "id": "dashboard-header", "role": "toolbar", "summary": "Mode- and user-dependent KPI, task-list, currency, market, sector, service-line and edit controls." },
+        { "id": "widget-grid", "role": "main", "summary": "Configurable rows and columns; widget content loads and refreshes independently." },
+        { "id": "calendar", "role": "region", "summary": "Day calendar with previous-day, today and next-day navigation." },
+        { "id": "task-list", "role": "region", "summary": "Available only for supported non-commercial user contexts and task-list mode." }
+      ],
+      "controls": [
+        { "id": "kpi-visibility", "kind": "switch", "label": "KPI visibility", "visibleWhen": "Residential or Commercial division and not a commercial-dashboard user", "stateSource": "localStorage dashboardKpiExpirationDate" },
+        { "id": "task-list-mode", "kind": "switch", "label": "TASK LIST", "visibleWhen": "ResidentialSales, ResidentialLettings or Other service line; not a commercial-dashboard user", "defaultFrom": "currentUser.isDefaultTaskListView" },
+        { "id": "currency", "kind": "switch", "label": "Currency", "evidence": "Live dashboard shows GBP; available values are runtime-dependent." },
+        { "id": "market", "kind": "select", "labelKey": "DASHBOARD.CAPITAL_MARKETS.MARKET", "visibleWhen": "Commercial dashboard header visible", "optionsFrom": "GetMarketsAndSectors" },
+        { "id": "sector", "kind": "select", "labelKey": "DASHBOARD.CAPITAL_MARKETS.SECTOR", "visibleWhen": "Commercial dashboard header visible", "optionsFrom": "GetMarketsAndSectors" },
+        { "id": "commercial-agency-service-line", "kind": "select", "label": "Commercial agency service line", "visibleWhen": "CommercialAgencyUser role and CommercialAgency service line", "optionsFrom": "localized enum CommercialAgencyServiceLine" },
+        { "id": "refresh-widgets", "kind": "button", "label": "Refresh widgets" },
+        { "id": "edit-dashboard", "kind": "button", "label": "Edit dashboard" },
+        { "id": "add-widget", "kind": "button", "label": "Add widget", "visibleWhen": "Dashboard edit mode" },
+        { "id": "reset-dashboard", "kind": "button", "label": "Reset to default", "visibleWhen": "Dashboard edit mode" },
+        { "id": "cancel-dashboard-edit", "kind": "button", "label": "Cancel changes", "visibleWhen": "Dashboard edit mode" },
+        { "id": "save-dashboard", "kind": "button", "label": "Save changes", "visibleWhen": "Dashboard edit mode", "persists": true }
+      ],
+      "actions": [
+        { "id": "load-dashboard", "operationId": "GetDashboard", "trigger": "Enter dashboard or reload configuration" },
+        { "id": "persist-dashboard-layout", "operationId": "CreateOrUpdateDashboard", "trigger": "Save changes; do not persist on cancel" },
+        { "id": "change-market-sector", "operationId": "GetMarketsAndSectors", "trigger": "Commercial dashboard context initialization" },
+        { "id": "load-task-categories", "operationId": "GetTaskListCategories", "trigger": "Load task-list categories for service line" },
+        { "id": "load-widget-data", "source": "Widget-specific operations under /widgets in openapi.v1.json", "trigger": "Each visible widget loads/refreshes independently" }
+      ],
+      "conditions": [
+        { "id": "capital-markets-dashboard", "allOf": ["role CapitalMarketsUser", "serviceLine CapitalMarkets"] },
+        { "id": "commercial-agency-dashboard", "allOf": ["role CommercialAgencyUser", "serviceLine CommercialAgency"] },
+        { "id": "commercial-dashboard-user", "anyOf": ["capital-markets-dashboard", "commercial-agency-dashboard"] },
+        { "id": "widget-eligibility", "rule": "Required roles, allowed service lines, and optional allowed department must all permit the widget; the FireSafetyVerifications role selects its dedicated widget branch." },
+        { "id": "client-callback-visibility", "rule": "ClientCallBack widget is hidden unless the user belongs to Client Services." },
+        { "id": "market-sector-header", "rule": "Shown for commercial-dashboard users; service-line selector is specific to Commercial Agency." },
+        { "id": "layout-compatibility", "rule": "A stored layout incompatible with the current commercial user context is reset to a compatible default." }
+      ],
+      "operations": [
+        { "operationId": "GetDashboard", "method": "GET", "path": "/dashboards" },
+        { "operationId": "CreateOrUpdateDashboard", "method": "PUT", "path": "/dashboards" },
+        { "operationId": "GetMarketsAndSectors", "method": "GET", "path": "/dashboards/marketsAndSectors" },
+        { "operationId": "GetTaskListCategories", "method": "GET", "path": "/dashboards/taskListCategories/{serviceLineId}" },
+        { "operationId": "GetActivitiesCounters", "method": "POST", "path": "/widgets/activities" },
+        { "operationId": "GetActivityDrillDownData", "method": "POST", "path": "/widgets/activities/drilldown" }
+      ],
+      "availableWidgetsObserved": ["Notifications", "Callbacks", "Activities", "ConneXions", "Pitches", "Requirements", "Contacts", "Calendar", "Instructions", "Admin - Activities", "Marketing", "Web Enquiry", "Fire Safety"],
+      "portabilityFixture": {
+        "widgetInstances": ["Activities", "Callbacks", "Calendar"],
+        "testContexts": [
+          { "id": "residential", "label": "Residential Sales", "division": "Residential", "serviceLine": "ResidentialSales", "roles": [] },
+          { "id": "commercial-agency", "label": "Commercial Agency", "division": "Commercial", "serviceLine": "CommercialAgency", "roles": ["CommercialAgencyUser"] },
+          { "id": "capital-markets", "label": "Capital Markets", "division": "Commercial", "serviceLine": "CapitalMarkets", "roles": ["CapitalMarketsUser"] }
+        ]
+      },
+      "states": [
+        { "id": "idle", "meaning": "Not yet loaded or not requested." },
+        { "id": "loading", "meaning": "Widget busy state; other widgets remain usable." },
+        { "id": "empty", "meaning": "Successful response with no rows/counters." },
+        { "id": "data", "meaning": "Successful response with visible content." },
+        { "id": "warning", "meaning": "Partial success with warning feedback." },
+        { "id": "error", "meaning": "Failed widget request with identifiable error feedback and retry/refresh path." },
+        { "id": "permission-denied", "meaning": "Access outcome follows shared 403 handling; do not render success-shaped data." },
+        { "id": "dirty", "meaning": "Layout edits are pending; cancel discards, save persists." }
+      ],
+      "transitions": [
+        { "from": "view", "event": "Edit dashboard", "to": "edit", "effect": "Create an unsaved layout draft." },
+        { "from": "edit", "event": "Cancel changes", "to": "view", "effect": "Restore the prior layout; make no API write." },
+        { "from": "edit", "event": "Save changes", "to": "view", "effect": "PUT /dashboards, then refresh affected widgets." }
+      ],
+      "evidence": [
+        { "kind": "live-ui", "source": "http://localhost:4200/dashboard", "detail": "Inspected dashboard and Add widget dialog; exited edit mode with Cancel changes and verified Edit dashboard returned." },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/dashboard/view/dashboard-view.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/dashboard/dashboard-configuration.ts and widget-options-configuration.ts" }
+      ]
+    },
+    {
+      "id": "contact-search",
+      "route": "/contact",
+      "contractRef": "../pages/contact.md",
+      "regions": [
+        { "id": "search-toolbar", "role": "search", "summary": "Negotiator quick filter, contact query input, filter-panel command and email-domain checkbox." },
+        { "id": "search-results", "role": "region", "summary": "Loading state, result options and table, or no-items guidance with widen-search and create actions." },
+        { "id": "filters-panel", "role": "complementary", "summary": "Accordion groups for runtime-configured criteria." }
+      ],
+      "controls": [
+        { "id": "search-query", "kind": "search", "labelKey": "CONTACT.SEARCH.QUERY_PLACEHOLDER", "default": "", "autocomplete": "off" },
+        { "id": "negotiator-quick-filter", "kind": "enum-toggle", "label": "Negotiator quick filter", "optionsFrom": "ContactNegotiatorsSearch enum" },
+        { "id": "open-filters", "kind": "button", "labelKey": "COMMON.SEARCH.FILTERS", "opens": "filters-panel" },
+        { "id": "all-contacts-at-email-domain", "kind": "checkbox", "labelKey": "CONTACT.SEARCH.DISPLAY_ALL_CONTACTS_AT_EMAIL_DOMAIN", "triggersSearch": true },
+        { "id": "widen-search", "kind": "button", "labelKey": "COMMON.WIDEN_SEARCH", "visibleWhen": "No results and a wider query is available" },
+        { "id": "create-contact", "kind": "link", "labelKey": "CONTACT.SEARCHANDSELECT.CREATE_NEW_CONTACT", "route": "/contact/check" }
+      ],
+      "actions": [
+        { "id": "search-contacts", "operationId": "SearchContacts", "trigger": "Submit criteria or change an auto-search filter" },
+        { "id": "load-contact", "operationId": "GetContact", "trigger": "Open a result" }
+      ],
+      "conditions": [
+        { "id": "search-field-constraints", "rule": "Telephone query length is 5-128 characters; note query length is 3-4000; job title is limited to 4000, as configured in the search schema." },
+        { "id": "runtime-filter-availability", "rule": "Filter groups and options are gated by user context and runtime schema/configuration; do not infer missing options as unavailable product behavior." }
+      ],
+      "operations": [
+        { "operationId": "SearchContacts", "method": "POST", "path": "/contacts/search", "requestSchema": "KnightFrank.Antares.Search.Contact.Queries.ContactsPageableQuery", "requestPagingFields": ["page", "size"], "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Contact.QueryResults.ContactResult]", "responseFields": ["total", "size", "page", "data"] }
+      ],
+      "portabilityFixture": {
+        "filterFields": ["Email", "Telephone", "Address", "Company", "Marketing consent", "Subscriptions"],
+        "responseScenarios": [
+          { "id": "data", "label": "Synthetic contact result", "state": "data" },
+          { "id": "empty", "label": "No results", "state": "empty" },
+          { "id": "error", "label": "Search error", "state": "error" }
+        ],
+        "syntheticResult": {
+          "displayName": "Alex Example (synthetic fixture)",
+          "email": "alex@example.test",
+          "telephone": "07700 900000"
+        }
+      },
+      "transitions": [
+        { "from": "idle", "event": "Submit criteria", "to": "loading" },
+        { "from": "loading", "event": "Successful response with zero rows", "to": "empty" },
+        { "from": "loading", "event": "Successful response with rows", "to": "data" },
+        { "from": "loading", "event": "Failed request", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "Criteria not submitted." },
+        { "id": "loading", "meaning": "Search in progress; conflicting actions disabled." },
+        { "id": "empty", "meaning": "No results; show no-items text and eligible widen/create actions." },
+        { "id": "data", "meaning": "Results table with paging, sorting, configuration and export options." },
+        { "id": "error", "meaning": "Surface shared API error; preserve criteria." },
+        { "id": "permission-denied", "meaning": "Use shared no-access outcome for 403." }
+      ],
+      "evidence": [
+        { "kind": "live-ui", "source": "http://localhost:4200/contact", "detail": "Inspected search input and email-domain checkbox; did not inspect or record contact result data." },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/contact/search/contact-search.component.html and contact-search.schema.ts" }
+      ]
+    },
+    {
+      "id": "contact-duplicate-check",
+      "route": "/contact/check",
+      "contractRef": "../pages/contact.md#duplicate-check",
+      "regions": [
+        { "id": "duplicate-search", "role": "search", "summary": "Contact name search with optional phone, email, company, location, and negotiator criteria." },
+        { "id": "duplicate-results", "role": "region", "summary": "Potential contact matches or no-match guidance, with an action to continue to contact creation." }
+      ],
+      "controls": [
+        { "id": "contact-name", "kind": "text", "labelKey": "CONTACT.SEARCHANDSELECT.CONTACT_NAME", "required": true, "maxLength": 128 },
+        { "id": "contact-phone", "kind": "text", "labelKey": "CONTACT.SEARCHANDSELECT.PHONE", "required": false },
+        { "id": "contact-email", "kind": "text", "labelKey": "CONTACT.SEARCHANDSELECT.EMAIL", "required": false },
+        { "id": "contact-company", "kind": "company-search", "labelKey": "CONTACT.SEARCHANDSELECT.COMPANY_NAME", "required": false },
+        { "id": "contact-location", "kind": "text", "labelKey": "CONTACT.SEARCHANDSELECT.LOCATION", "required": false },
+        { "id": "contact-multiple-locations", "kind": "multi-value-text", "labelKey": "CONTACT.SEARCHANDSELECT.LOCATION", "required": false },
+        { "id": "contact-negotiator", "kind": "user-search", "labelKey": "CONTACT.SEARCHANDSELECT.NEGOTIATOR.FIND", "required": false },
+        { "id": "search-duplicates", "kind": "submit", "labelKey": "COMMON.SEARCH.SEARCH_BUTTON" },
+        { "id": "create-new-contact", "kind": "button", "labelKey": "CONTACT.SEARCHANDSELECT.CREATE_NEW_CONTACT", "route": "/contact/add" }
+      ],
+      "actions": [
+        { "id": "search-contact-duplicates", "operationId": "SearchSelect", "trigger": "Submit a valid duplicate-search form" },
+        { "id": "continue-to-contact-add", "trigger": "Choose Create new contact; route to /contact/add and pass the selected candidate as prepopulation state" }
+      ],
+      "conditions": [
+        { "id": "duplicate-search-name", "rule": "Contact name is required and limited to 128 characters; optional criteria remain available.", "source": "search-select-criteria-configurator.ts and search-select-contact.schema.ts" },
+        { "id": "duplicate-search-mode", "rule": "The page uses ContactDuplicateCheck mode and disables exact-search selection behavior.", "source": "contact-duplicate-check.component.html and .ts" }
+      ],
+      "operations": [
+        { "operationId": "SearchSelect", "method": "POST", "path": "/contacts/searchselect", "requestSchema": "KnightFrank.Antares.Search.Contact.Queries.ContactSearchSelectPageableQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Contact.QueryResults.ContactSearchSelectResult]" }
+      ],
+      "transitions": [
+        { "from": "idle", "event": "Submit criteria", "to": "validating" },
+        { "from": "validating", "event": "Valid form", "to": "loading" },
+        { "from": "loading", "event": "Successful response with matches", "to": "matches" },
+        { "from": "loading", "event": "Successful response with no matches", "to": "empty" },
+        { "from": "matches or empty", "event": "Create new contact", "to": "contact-add" },
+        { "from": "loading", "event": "Request failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "No duplicate search has completed." },
+        { "id": "validating", "meaning": "Validate the required contact name and configured control rules." },
+        { "id": "loading", "meaning": "Duplicate search is in progress." },
+        { "id": "matches", "meaning": "Potential matches are available for review." },
+        { "id": "empty", "meaning": "No potential matches; allow the user to continue to the add form." },
+        { "id": "error", "meaning": "Surface the API failure and preserve the search criteria." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "empty", "label": "No potential matches", "state": "empty" },
+          { "id": "matches", "label": "Potential match", "state": "matches" },
+          { "id": "error", "label": "Request error", "state": "error" }
+        ],
+        "syntheticMatch": {
+          "displayName": "Alex Example (synthetic fixture)",
+          "firstName": "Alex",
+          "lastName": "Example"
+        }
+      },
+      "evidence": [
+        { "kind": "live-ui", "source": "http://localhost:4200/contact/check", "detail": "Inspected duplicate-check form and create-new action without reading or recording contact-result data." },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/contact/contact-duplicate-check/ and common/components/search-select-contact/" }
+      ]
+    },
+    {
+      "id": "contact-add",
+      "route": "/contact/add",
+      "contractRef": "../pages/contact.md#contact-add",
+      "regions": [
+        { "id": "contact-identity", "role": "region", "summary": "Contact title and names, consent and sensitivity controls, and negotiator locks." },
+        { "id": "contact-details", "role": "region", "summary": "Addresses, negotiators, telephones, emails, important information, profile, salutations, and social links." },
+        { "id": "contact-actions", "role": "group", "summary": "Sticky Cancel and Save actions." }
+      ],
+      "controls": [
+        { "id": "contact-title", "kind": "typeahead", "labelKey": "CONTACT.TITLE", "required": true, "maxLength": 128, "optionsFrom": "contact title lookup" },
+        { "id": "contact-first-name", "kind": "text", "labelKey": "CONTACT.FIRSTNAME", "maxLength": 128 },
+        { "id": "contact-last-name", "kind": "text", "labelKey": "CONTACT.LASTNAME", "required": true, "maxLength": 128 },
+        { "id": "fair-processing-notice", "kind": "enum-select", "labelKey": "CONTACT.PROFILE.FAIR_PROCESSING_NOTICE", "visibleWhen": "Current user is not in Middle East context" },
+        { "id": "direct-marketing-consent", "kind": "consent-control", "visibleWhen": "Contact consent mode is enabled" },
+        { "id": "contact-sensitive", "kind": "checkbox", "labelKey": "COMMON.SENSITIVE" },
+        { "id": "lock-to-negotiators", "kind": "checkbox", "labelKey": "COMMON.IS_LOCKED_TO_NEGOTIATORS", "visibleWhen": "Enabled by current-user configuration" },
+        { "id": "alternative-name", "kind": "action", "labelKey": "COMMON.ALTERNATIVE_VERSION", "opens": "alternative-name editor" },
+        { "id": "contact-addresses", "kind": "address-editor", "label": "Residential addresses", "addressType": "Residential", "repeatable": true },
+        { "id": "contact-company-addresses", "kind": "address-editor", "label": "Business addresses", "addressType": "Business", "repeatable": true },
+        { "id": "contact-business-history", "kind": "business-history-editor", "repeatable": true },
+        { "id": "my-relationship", "kind": "relationship-editor", "labelKey": "CONTACT.MANAGEMENT_RELATIONSHIPS.MY_RELATIONSHIP" },
+        { "id": "other-negotiators", "kind": "negotiator-editor", "repeatable": true },
+        { "id": "contact-telephones", "kind": "phone-editor", "categories": ["Home", "Business", "Mobile"], "fields": ["number", "description", "primary"], "repeatable": true },
+        { "id": "contact-emails", "kind": "email-editor", "fields": ["email", "description", "primary", "consent method", "direct marketing consent"], "repeatable": true },
+        { "id": "important-information", "kind": "text-area", "labelKey": "CONTACT.COMMON.IMPORTANT_INFORMATION" },
+        { "id": "contact-profile", "kind": "profile-editor", "fields": [
+          { "id": "contact-types", "kind": "checkbox-group", "label": "Contact type", "optionsFrom": "ContactType enum" },
+          { "id": "profession", "kind": "typeahead", "optionsFrom": "Profession lookup" },
+          { "id": "property-types-interests", "kind": "multi-select", "label": "Property Types & Interests", "optionsFrom": "PropertyType enum and user context" },
+          { "id": "nationality", "kind": "enum-select", "optionsFrom": "Country lookup" },
+          { "id": "age-band", "kind": "enum-select", "optionsFrom": "AgeBand lookup" },
+          { "id": "domicile-country", "kind": "enum-select", "optionsFrom": "Country lookup" },
+          { "id": "source-of-income", "kind": "enum-select", "optionsFrom": "SourceOfIncome enum" },
+          { "id": "source", "kind": "typeahead", "optionsFrom": "Contact source lookup" },
+          { "id": "super-rich-advisor", "kind": "checkbox", "label": "Super Rich Advisor" },
+          { "id": "pod-do-not-call", "kind": "checkbox", "label": "POD do not call" }
+        ] },
+        { "id": "contact-salutations", "kind": "accordion-section", "fields": [
+          { "id": "default-salutation", "kind": "enum-select", "label": "Use salutation", "optionsFrom": "Salutation enum" },
+          { "id": "formal-salutation", "kind": "text", "label": "Formal", "required": true },
+          { "id": "semiformal-salutation", "kind": "text", "label": "Semiformal", "required": true },
+          { "id": "informal-salutation", "kind": "text", "label": "Informal" },
+          { "id": "personal-salutation", "kind": "text", "label": "Personal" },
+          { "id": "envelope-salutation", "kind": "text", "label": "Envelope", "required": true },
+          { "id": "legal-agreement-name", "kind": "text-area", "label": "Legal agreement name" }
+        ] },
+        { "id": "contact-social-media", "kind": "url-fields", "fields": [
+          { "id": "twitter-url", "kind": "url", "label": "Twitter", "maxLength": 2500 },
+          { "id": "linkedin-url", "kind": "url", "label": "LinkedIn", "maxLength": 2500 },
+          { "id": "website-url", "kind": "url", "label": "Website", "maxLength": 2500 }
+        ] },
+        { "id": "cancel-contact", "kind": "button", "labelKey": "COMMON.CANCEL", "persists": false },
+        { "id": "save-contact", "kind": "submit", "labelKey": "COMMON.SAVE", "disabledWhen": "Saving or title validation fails" }
+      ],
+      "actions": [
+        { "id": "check-strong-contact-match", "operationId": "SearchStrongMatch", "trigger": "Submit a valid contact form after client phone/email validation" },
+        { "id": "create-contact", "operationId": "CreateContact", "trigger": "Continue through the strong-match resolution path" }
+      ],
+      "conditions": [
+        { "id": "dynamic-field-rules", "rule": "Control visibility, requiredness, and active state are configured from user and contact context; do not infer requiredness from visibility.", "source": "contact-add-edit.config.ts and contact-add-edit.schema.ts" },
+        { "id": "duplicate-before-save", "rule": "Run strong-match duplicate checking before creating a contact; present matches for resolution before proceeding.", "source": "contact-add-base.component.ts" },
+        { "id": "phone-email-validation", "rule": "Reject duplicate phone and email values before strong-match search. Phone duplicate keys use telephone normalization and country dialling codes; email duplicate keys use configured domain synonyms. Middle East context additionally requires at least one non-empty phone or email. Exact field-level syntax validation remains control/runtime-config dependent.", "source": "contact-add-base.component.ts, contact-phones-emails-validation.service.ts, format-telephone.service.ts, and contact-add.component.ts" },
+        { "id": "required-name-fields", "rule": "Title and last name are required; title, first name, and last name are limited to 128 characters.", "source": "contact-add-edit.config.ts and contact-add-edit.schema.ts" },
+        { "id": "contextual-consent", "rule": "Consent fields and fair-processing behavior depend on consent mode and current-user country context.", "source": "contact-add.component.ts" }
+      ],
+      "operations": [
+        { "operationId": "SearchStrongMatch", "method": "POST", "path": "/contacts/strongmatch", "requestSchema": "KnightFrank.Antares.Search.Contact.Queries.StrongMatchContactQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Contact.QueryResults.ContactSearchSelectResult]" },
+        { "operationId": "CreateContact", "method": "POST", "path": "/contacts", "requestSchema": "KnightFrank.Antares.Domain.Contact.Commands.CreateContactCommand", "responseSchema": "string" }
+      ],
+      "transitions": [
+        { "from": "editing", "event": "Submit", "to": "validating" },
+        { "from": "validating", "event": "Client validation passes", "to": "checking-duplicates" },
+        { "from": "checking-duplicates", "event": "Strong matches returned", "to": "duplicate-resolution" },
+        { "from": "checking-duplicates", "event": "No strong matches", "to": "creating" },
+        { "from": "duplicate-resolution", "event": "User proceeds with creation", "to": "creating" },
+        { "from": "creating", "event": "Create succeeds", "to": "saved" },
+        { "from": "creating", "event": "API failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Contact details are being entered; no persistence has occurred." },
+        { "id": "validating", "meaning": "Apply configured field and phone/email validation." },
+        { "id": "checking-duplicates", "meaning": "Strong-match duplicate search is in progress." },
+        { "id": "duplicate-resolution", "meaning": "Potential duplicate contacts require user review." },
+        { "id": "creating", "meaning": "Create command is pending; prevent duplicate submission." },
+        { "id": "saved", "meaning": "Contact was created and the route follows the applicable continuation path." },
+        { "id": "error", "meaning": "Surface the API failure and preserve entered values." }
+      ],
+      "portabilityFixture": {
+        "userContexts": [
+          { "id": "standard", "label": "Standard user context" },
+          { "id": "middle-east", "label": "Middle East user context" },
+          { "id": "consent-enabled", "label": "Consent mode enabled" }
+        ],
+        "strongMatchScenarios": [
+          { "id": "none", "label": "No strong matches", "state": "creating" },
+          { "id": "matches", "label": "Potential strong match", "state": "duplicate-resolution" },
+          { "id": "error", "label": "Strong-match request error", "state": "error" }
+        ],
+        "createScenarios": [
+          { "id": "success", "label": "Create succeeds", "state": "saved" },
+          { "id": "error", "label": "Create request error", "state": "error" }
+        ],
+        "validationFixtures": {
+          "phoneDiallingCodes": ["+44"],
+          "emailDomainSynonyms": [["mail.example.test", "alias.example.test"]]
+        },
+        "syntheticMatch": {
+          "displayName": "Alex Example (synthetic fixture)",
+          "firstName": "Alex",
+          "lastName": "Example"
+        }
+      },
+      "evidence": [
+        { "kind": "live-ui", "source": "http://localhost:4200/contact/add", "detail": "Verified the blank create form renders its identity, address, negotiator, phone/email, profile, salutations, social-media, Cancel, and Save areas; did not submit or create a record." },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/contact/contact-add/contact-add.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/contact/contact-add/contact-add-base.component.ts and common/contact-add-edit.schema.ts" }
+      ]
+    }
+  ],
+  "runtimeDependencies": [
+    { "id": "app-settings", "kind": "configuration", "source": "GET app.json via AppConfigProvider.loadConfig", "consumers": ["API root URL", "environment/page labels", "feature switches", "upload limits", "report/map/search settings"], "fallback": "No silent defaults; configuration load failure blocks application startup." },
+    { "id": "current-user", "kind": "identity-and-authorization", "source": "GetCurrentUser: GET /users/current", "consumers": ["role access", "department", "division", "service line", "country/market defaults", "task-list preference", "widget eligibility"] },
+    { "id": "translation-bundles", "kind": "localization", "source": "Get, GetResources, GetEnums, GetCurrentLocale under /translations", "consumers": ["display labels", "resource names", "enum labels", "locale formatting"], "fallback": "No-access translations are a separate fallback request when the regular bundle load fails." },
+    { "id": "markets-and-sectors", "kind": "lookup", "source": "GetMarketsAndSectors: GET /dashboards/marketsAndSectors", "consumers": ["commercial dashboard market and sector selectors"], "fallback": "All/default IDs are supplied by user and API context." },
+    { "id": "task-list-categories", "kind": "lookup", "source": "GetTaskListCategories: GET /dashboards/taskListCategories/{serviceLineId}", "consumers": ["dashboard task-list filters and category selection"] },
+    { "id": "dashboard-layout", "kind": "user-configuration", "source": "GetDashboard and CreateOrUpdateDashboard", "consumers": ["widget order", "layout structure", "widget options"], "fallback": "Reset to a compatible default when missing or incompatible; only explicit save persists edits." },
+    { "id": "enums-and-lookups", "kind": "runtime-data", "source": "Enum/resource APIs and page-specific edit/search configuration operations", "consumers": ["select options", "field visibility", "defaults", "validation rules"] },
+    { "id": "contact-phone-normalization", "kind": "runtime-data", "source": "CountryService.get() initializes FormatTelephoneService", "consumers": ["country dialling codes used to normalize contact phone duplicate keys"] },
+    { "id": "contact-email-domain-synonyms", "kind": "configuration", "source": "emailDomainsSynonyms app setting via GeneralConfigProvider.getEmailDomainsSynonyms()", "consumers": ["canonical email domains used for contact email duplicate detection"] },
+    { "id": "dashboard-data", "kind": "business-data", "source": "Operations under /widgets in openapi.v1.json", "consumers": ["counters", "drill-down rows", "calendar", "notifications"], "fallback": "Independent loading, empty, warning and error states per widget." },
+    { "id": "user-preferences", "kind": "local-preference", "source": "Current-user fields and browser local storage", "consumers": ["default dashboard mode", "KPI visibility expiry", "market/sector selection"] },
+    { "id": "notification-events", "kind": "realtime-transport", "source": "SignalR notification hub under /api", "consumers": ["unread-count and notification-state updates"], "fallback": "Transport failure must remain observable; initial page data does not prove real-time delivery." }
+  ],
+  "localization": {
+    "strategy": "Use translation keys for labels and messages; resolve display strings, resource labels, enum labels, and locale formatting independently from business data.",
+    "operations": [
+      { "operationId": "Get", "method": "GET", "path": "/translations/get/{isoCode}" },
+      { "operationId": "GetResources", "method": "GET", "path": "/translations/resources/{isoCode}" },
+      { "operationId": "GetEnums", "method": "GET", "path": "/translations/enums/{isoCode}" },
+      { "operationId": "GetCurrentLocale", "method": "POST", "path": "/translations/current/locale" },
+      { "operationId": "GetForNoAccess", "method": "GET", "path": "/translations/no-access/{isoCode}" }
+    ],
+    "fallback": "If any regular translation/resource/enum/locale request fails, the loader requests no-access translations. For each returned key without a value for the requested language, the loader exposes the key itself; no per-key error state is emitted."
+  },
+  "permissions": [
+    { "id": "authenticated-routes", "rule": "All ordinary Hub pages require an authenticated user; noAccess and notFound are explicit route outcomes.", "source": "GUI/navigation-and-access.md and route inventory" },
+    { "id": "administration", "rule": "System Administrator, Department Administrator, or Central Marketing roles are required for applicable administration areas; individual tabs may be more restrictive.", "source": "GUI/navigation-and-access.md" },
+    { "id": "configuration", "rule": "Configuration administration is restricted to System Administrator.", "source": "GUI/navigation-and-access.md" },
+    { "id": "dashboard-widgets", "rule": "Evaluate required roles, allowed service lines, and optional department before offering or rendering a widget.", "source": "KnightFrank.hub/src/app/dashboard/dashboard-configuration.ts" }
+  ],
+  "validationModel": {
+    "client": "Represent control-level requiredness, lengths, types, option sources, and context conditions in the page contract. Do not infer requiredness from visibility.",
+    "serverAuthority": "The API remains authoritative for authorization, existence, concurrency, business rules, state transitions, and persistence. Preserve operation-specific validation responses.",
+    "examples": [
+      { "route": "/contact", "field": "telephoneText", "rule": "minLength 5; maxLength 128", "source": "contact-search.schema.ts" },
+      { "route": "/contact", "field": "noteText", "rule": "minLength 3; maxLength 4000", "source": "contact-search.schema.ts" },
+      { "route": "/contact", "field": "companyJobTitle", "rule": "maxLength 4000", "source": "contact-search.schema.ts" },
+      { "route": "/dashboard", "field": "dashboard-layout", "rule": "Cancel discards; explicit Save persists through CreateOrUpdateDashboard.", "source": "dashboard-view.component.ts" }
+    ]
+  },
+  "designTokens": {
+    "colors": {
+      "primary": "#bf0032",
+      "primaryDarker": "#c2002d",
+      "primaryLighter": "#f74b62",
+      "accentDarker": "#29313d",
+      "dashboardHeader": "#3a4556",
+      "surfaceCard": "#ffffff",
+      "text": "rgba(0, 0, 0, 0.87)",
+      "outlineVariant": "#c8c6c6",
+      "entity": {
+        "contact": "#03a9f4",
+        "activity": "#00b0a6",
+        "requirement": "#adcd3f",
+        "company": "#155283",
+        "property": "#d0103a",
+        "referral": "#864de8",
+        "pitch": "#3586bb",
+        "tenancy": "#7e9337"
+      }
+    },
+    "typography": {
+      "family": "Roboto, sans-serif",
+      "body": "12px / 20px / 400",
+      "heading6": "20px / 32px / 500",
+      "subtitle1": "13px / 16px / 500",
+      "caption": "11px / 14px / 400",
+      "controlLabel": "12px"
+    },
+    "spacing": {
+      "pageInset": "24px",
+      "evidence": "Source p-4 utility at 16px root size; other gaps remain page-specific."
+    },
+    "dimensions": {
+      "navigationExpanded": "240px",
+      "navigationCollapsed": "68px",
+      "toolbarHeight": "64px",
+      "iconButtonStateLayer": "40px",
+      "chipHeight": "32px",
+      "dashboardAddWidgetDialogWidth": "600px",
+      "dashboardLayoutDialogWidth": "900px"
+    },
+    "breakpoints": {
+      "xs": "0px",
+      "sm": "600px",
+      "md": "960px",
+      "lg": "1280px",
+      "xl": "1920px"
+    },
+    "responsiveRules": [
+      "Collapse responsive columns in document order.",
+      "Keep table columns available through horizontal overflow rather than hiding business data.",
+      "Switch the navigation rail to mobile mode at the source small/extra-small breakpoints.",
+      "Keep sticky form actions reachable and preserve keyboard order after columns collapse."
+    ],
+    "visualStates": [
+      { "id": "loading", "rule": "Busy indicator; disable conflicting actions." },
+      { "id": "empty", "rule": "Explicit empty copy and next action; never render a blank result surface." },
+      { "id": "warning", "rule": "Show warning feedback while retaining successful data." },
+      { "id": "error", "rule": "Identify the failed operation and preserve retryable user input." },
+      { "id": "permission", "rule": "Dedicated no-access outcome; do not rely on color alone." },
+      { "id": "dirty", "rule": "Confirm navigation; provide explicit save and discard actions." }
+    ]
+  },
+  "assets": [
+    { "id": "hub-logo", "sourcePath": "src/assets/images/hub-logo.svg", "usage": "Application shell branding", "status": "source asset" },
+    { "id": "hub-brand-mark", "sourcePath": "src/assets/images/hub-brand-mark.svg", "usage": "Compact shell brand mark", "status": "source asset" },
+    { "id": "kf-logo-icon", "sourcePath": "src/assets/images/kf-logo-icon.svg", "usage": "Knight Frank icon/branding", "status": "source asset" },
+    { "id": "domain-menu-icons", "sourcePath": "src/assets/images/ico-menu-*.svg", "usage": "Domain navigation icons", "status": "source assets" }
+  ],
+  "accessibility": {
+    "status": "pending",
+    "targetStandard": null,
+    "openDecisions": [
+      "Approve supported browser matrix; source favors Chrome while Edge has been reported usable and Chrome issues were reported.",
+      "Set accessibility target and test scope for keyboard/focus, screen-reader announcements, contrast, and touch targets.",
+      "Confirm whether the current controls and page behaviors are approved product policy."
+    ]
+  },
+  "portabilityProof": {
+    "status": "validated",
+    "implementation": "../prototype/index.html",
+    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution"],
+    "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Contact API responses use explicit synthetic fixtures.", "All interactions are local, illustrative, and non-persistent."]
+  },
+  "p4": {
+    "status": "blocked",
+    "reason": "The vanilla HTML proof is a contract-portability specimen, not an approved replacement prototype; no replacement-render comparison is authorized or available."
+  }
+}
