@@ -1,0 +1,633 @@
+(() => {
+  "use strict";
+
+  const databaseName = "kf-hub-gui-prototype";
+  const storageName = "snapshots";
+  const snapshotKey = "sqlite";
+  let SqlDatabase;
+  let sql;
+  let storage;
+  let writeQueue = Promise.resolve();
+
+  function openStorage() {
+    if (!window.indexedDB) {
+      throw new Error("This browser does not support IndexedDB, which is required to persist the local demo database.");
+    }
+
+    return new Promise((resolve, reject) => {
+      const request = window.indexedDB.open(databaseName, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(storageName);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error(`Could not open browser storage: ${request.error?.message || "unknown error"}`));
+      request.onblocked = () => reject(new Error("Browser storage is blocked by another open prototype tab. Close the other tab and reload."));
+    });
+  }
+
+  function readSnapshot() {
+    return new Promise((resolve, reject) => {
+      const transaction = storage.transaction(storageName, "readonly");
+      const request = transaction.objectStore(storageName).get(snapshotKey);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(new Error(`Could not read the local SQLite snapshot: ${request.error?.message || "unknown error"}`));
+      transaction.onerror = () => reject(new Error(`Could not read browser storage: ${transaction.error?.message || "unknown error"}`));
+    });
+  }
+
+  function persistSnapshot() {
+    const bytes = sql.export();
+    const snapshot = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return new Promise((resolve, reject) => {
+      const transaction = storage.transaction(storageName, "readwrite");
+      transaction.objectStore(storageName).put(snapshot, snapshotKey);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(new Error(`Could not persist the local SQLite snapshot: ${transaction.error?.message || "unknown error"}`));
+      transaction.onabort = () => reject(new Error(`Could not persist the local SQLite snapshot: ${transaction.error?.message || "transaction aborted"}`));
+    });
+  }
+
+  function selectRows(statement, parameters = []) {
+    const query = sql.prepare(statement);
+    try {
+      query.bind(parameters);
+      const rows = [];
+      while (query.step()) rows.push(query.getAsObject());
+      return rows;
+    } finally {
+      query.free();
+    }
+  }
+
+  function selectOne(statement, parameters = []) {
+    return selectRows(statement, parameters)[0] || null;
+  }
+
+  function runTransaction(action) {
+    const operation = async () => {
+      const backup = sql.export();
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        const result = action();
+        sql.run("COMMIT");
+        await persistSnapshot();
+        return result;
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase(backup);
+        }
+        throw error;
+      }
+    };
+
+    const task = writeQueue.then(operation);
+    writeQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+
+  function contactRows(searchText = "", negotiatorFilter = "All (runtime enum)") {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, title, first_name AS firstName, last_name AS lastName,
+              first_name || ' ' || last_name AS displayName, email, phone,
+              company, negotiator, details_json AS detailsJson
+       FROM contacts
+       WHERE (? = '' OR LOWER(first_name || ' ' || last_name || ' ' ||
+                              COALESCE(email, '') || ' ' || COALESCE(phone, '') ||
+                              ' ' || COALESCE(company, '')) LIKE ?)
+         AND (? = 'All (runtime enum)' OR
+              (? = 'My' AND negotiator = 'Avery Demo') OR
+              (? = 'Team' AND negotiator <> 'Avery Demo'))
+       ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE, id`,
+      [searchText.trim(), query, negotiatorFilter, negotiatorFilter, negotiatorFilter],
+    );
+  }
+
+  function contactDuplicates(searchText, excludeId = null) {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, title, first_name AS firstName, last_name AS lastName,
+              first_name || ' ' || last_name AS displayName, email, phone,
+              company, negotiator, details_json AS detailsJson
+       FROM contacts
+       WHERE id <> COALESCE(?, -1)
+         AND (? = '' OR LOWER(first_name || ' ' || last_name || ' ' ||
+                              COALESCE(email, '') || ' ' || COALESCE(phone, '') ||
+                              ' ' || COALESCE(company, '')) LIKE ?)
+       ORDER BY last_name COLLATE NOCASE, first_name COLLATE NOCASE, id`,
+      [excludeId, searchText.trim(), query],
+    );
+  }
+
+  function saveContact(draft) {
+    const firstPhone = Object.values(draft.phones || {}).flat().find(item => item.number?.trim())?.number.trim() || "";
+    const primaryEmail = (draft.emails || []).find(item => item.primary && item.email?.trim()) ||
+      (draft.emails || []).find(item => item.email?.trim());
+    const email = primaryEmail?.email.trim() || "";
+    const details = JSON.stringify(draft);
+    const updatedAt = new Date().toISOString();
+
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE contacts
+           SET title = ?, first_name = ?, last_name = ?, email = ?, phone = ?,
+               details_json = ?, updated_at = ?
+           WHERE id = ?`,
+          [draft.title || "", draft.firstName || "", draft.lastName || "", email, firstPhone, details, updatedAt, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The contact no longer exists in the local database.");
+        return draft.id;
+      }
+
+      sql.run(
+        `INSERT INTO contacts (title, first_name, last_name, email, phone, company, negotiator, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [draft.title || "", draft.firstName || "", draft.lastName || "", email, firstPhone, "", "Avery Demo", details, updatedAt, updatedAt],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
+  function companyRows(searchText = "") {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, name, category_id AS categoryId, registration_number AS registrationNumber,
+              website, email, client_care_status AS clientCareStatus,
+              relationship_manager AS relationshipManager, primary_address AS primaryAddress,
+              is_fund AS isFund, details_json AS detailsJson
+       FROM companies
+       WHERE (? = '' OR LOWER(name || ' ' || COALESCE(registration_number, '') || ' ' ||
+                              COALESCE(website, '') || ' ' || COALESCE(email, '') || ' ' ||
+                              COALESCE(primary_address, '')) LIKE ?)
+       ORDER BY name COLLATE NOCASE, id`,
+      [searchText.trim(), query],
+    );
+  }
+
+  function companyDuplicates(searchText, excludeId = null) {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, name, category_id AS categoryId, registration_number AS registrationNumber,
+              website, email, client_care_status AS clientCareStatus,
+              relationship_manager AS relationshipManager, primary_address AS primaryAddress,
+              is_fund AS isFund, details_json AS detailsJson
+       FROM companies
+       WHERE id <> COALESCE(?, -1)
+         AND (? = '' OR LOWER(name || ' ' || COALESCE(registration_number, '')) LIKE ?)
+       ORDER BY name COLLATE NOCASE, id`,
+      [excludeId, searchText.trim(), query],
+    );
+  }
+
+  function saveCompany(draft) {
+    const details = JSON.stringify(draft);
+    const updatedAt = new Date().toISOString();
+    const values = [
+      draft.name || "",
+      draft.companyCategoryId || "",
+      draft.registrationNumber || "",
+      draft.websiteUrl || "",
+      draft.email || "",
+      draft.clientCareStatusId || "",
+      draft.relationshipManager || "",
+      Number(Boolean(draft.isFund)),
+      details,
+      updatedAt,
+    ];
+
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE companies
+           SET name = ?, category_id = ?, registration_number = ?, website = ?, email = ?,
+               client_care_status = ?, relationship_manager = ?, is_fund = ?,
+               details_json = ?, updated_at = ?
+           WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The company no longer exists in the local database.");
+        return draft.id;
+      }
+
+      sql.run(
+        `INSERT INTO companies (name, category_id, registration_number, website, email,
+                                client_care_status, relationship_manager, is_fund,
+                                details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [...values.slice(0, 9), updatedAt, updatedAt],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
+  function propertyRows({ searchText = "", area = "all", assetTypes = [] } = {}) {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    const typeClause = assetTypes.length ? `AND asset_type IN (${assetTypes.map(() => "?").join(", ")})` : "";
+    const typeParameters = assetTypes.length ? assetTypes : [];
+    return selectRows(
+      `SELECT id, asset_type AS assetType, asset_name AS assetName,
+              reference_code AS uniqueReferenceCode, address, city, country,
+              property_type AS propertyType, ownership, area,
+              details_json AS detailsJson
+       FROM properties
+       WHERE (? = '' OR LOWER(asset_name || ' ' || reference_code || ' ' || address || ' ' ||
+                              city || ' ' || property_type || ' ' || ownership) LIKE ?)
+         AND (? = 'all' OR area = ?)
+         ${typeClause}
+       ORDER BY asset_name COLLATE NOCASE, id`,
+      [searchText.trim(), query, area, area, ...typeParameters],
+    );
+  }
+
+  function propertyDuplicates(addressLine1, city = "", country = "", excludeId = null) {
+    const addressQuery = `%${addressLine1.trim().toLowerCase()}%`;
+    const cityQuery = `%${city.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, asset_type AS assetType, asset_name AS assetName,
+              reference_code AS uniqueReferenceCode, address, city, country,
+              property_type AS propertyType, ownership, area,
+              details_json AS detailsJson
+       FROM properties
+       WHERE id <> COALESCE(?, -1)
+         AND (? = '' OR LOWER(address) LIKE ?)
+         AND (? = '' OR LOWER(city) LIKE ?)
+         AND (? = '' OR country = ?)
+       ORDER BY asset_name COLLATE NOCASE, id`,
+      [excludeId, addressLine1.trim(), addressQuery, city.trim(), cityQuery, country, country],
+    );
+  }
+
+  function saveProperty(draft) {
+    const details = JSON.stringify(draft);
+    const updatedAt = new Date().toISOString();
+    const type = draft.assetType || "Property";
+    const name = draft.propertyName || draft.addressLine1 || "Unnamed synthetic property";
+    const address = draft.addressLine1 || "";
+    const propertyType = draft.propertyTypeLabel || draft.propertyTypeId || "";
+    const ownership = draft.ownership || "Example Owner Ltd";
+    const area = draft.area || "department";
+
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE properties
+           SET asset_type = ?, asset_name = ?, address = ?, city = ?, country = ?,
+               property_type = ?, ownership = ?, area = ?, details_json = ?, updated_at = ?
+           WHERE id = ?`,
+          [type, name, address, draft.city || "", draft.country || "", propertyType, ownership, area, details, updatedAt, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The property no longer exists in the local database.");
+        return draft.id;
+      }
+
+      sql.run(
+        `INSERT INTO properties (asset_type, asset_name, reference_code, address, city, country,
+                                 property_type, ownership, area, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [type, name, "LOCAL-PENDING", address, draft.city || "", draft.country || "", propertyType, ownership, area, details, updatedAt, updatedAt],
+      );
+      const id = selectOne("SELECT last_insert_rowid() AS id").id;
+      sql.run("UPDATE properties SET reference_code = ? WHERE id = ?", [`LOCAL-PROP-${id}`, id]);
+      return id;
+    });
+  }
+
+  function getDashboard() {
+    const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
+    if (!row) throw new Error("Dashboard settings are missing from the local database.");
+    return JSON.parse(row.settingsJson);
+  }
+
+  function getDashboardTasks() {
+    return selectRows(
+      `SELECT id, summary, category, due_date AS dueDate, status
+       FROM dashboard_tasks
+       ORDER BY due_date, id`,
+    );
+  }
+
+  function getWidgetData() {
+    return selectRows(
+      `SELECT widget_name AS widgetName, item_count AS itemCount, status, summary
+       FROM dashboard_widget_data
+       ORDER BY widget_name COLLATE NOCASE`,
+    );
+  }
+
+  function saveDashboard(settings) {
+    return runTransaction(() => {
+      sql.run(
+        "UPDATE dashboard_settings SET settings_json = ?, updated_at = ? WHERE id = 1",
+        [JSON.stringify(settings), new Date().toISOString()],
+      );
+      if (sql.getRowsModified() !== 1) throw new Error("Dashboard settings are missing from the local database.");
+    });
+  }
+
+  function getCounts() {
+    return selectOne(
+      `SELECT (SELECT COUNT(*) FROM contacts) AS contacts,
+              (SELECT COUNT(*) FROM companies) AS companies,
+              (SELECT COUNT(*) FROM properties) AS properties`,
+    );
+  }
+
+  function seedRows() {
+    const createdAt = "2026-01-15T12:00:00.000Z";
+    const contacts = [
+      {
+        title: "Mr", firstName: "Alex", lastName: "Example", email: "alex@example.test", phone: "07700 900000",
+        company: "Example Holdings Ltd", negotiator: "Avery Demo",
+      },
+      {
+        title: "Ms", firstName: "Jamie", lastName: "Sample", email: "jamie@sample.test", phone: "07700 900001",
+        company: "Northwind Demo Ltd", negotiator: "Morgan Demo",
+      },
+      {
+        title: "Dr", firstName: "Priya", lastName: "Test", email: "priya@test.test", phone: "07700 900002",
+        company: "Contoso Example Ltd", negotiator: "Avery Demo",
+      },
+      {
+        title: "Mr", firstName: "Morgan", lastName: "Demo", email: "morgan@demo.test", phone: "07700 900003",
+        company: "Example Holdings Ltd", negotiator: "Morgan Demo",
+      },
+      {
+        title: "Mx", firstName: "Taylor", lastName: "Mock", email: "taylor@mock.test", phone: "07700 900004",
+        company: "Fabrikam Sample Ltd", negotiator: "Avery Demo",
+      },
+    ];
+    contacts.forEach((contact, index) => {
+      const details = {
+        title: contact.title,
+        firstName: contact.firstName,
+        lastName: contact.lastName,
+        fairProcessingNotice: "",
+        directMarketingConsent: "",
+        sensitive: false,
+        lockToNegotiators: false,
+        addresses: { Residential: [], Business: [] },
+        businessHistory: [],
+        relationship: "",
+        negotiators: [],
+        phones: {
+          Home: [{ number: "", description: "", primary: false }],
+          Business: [{ number: "", description: "", primary: false }],
+          Mobile: [{ number: contact.phone, description: "Synthetic mobile", primary: true }],
+        },
+        emails: [{ email: contact.email, description: "Synthetic email", primary: true }],
+        importantInformation: "",
+        profile: {},
+        salutations: {
+          "formal-salutation": `${contact.title} ${contact.firstName} ${contact.lastName}`,
+          "semiformal-salutation": `${contact.title} ${contact.lastName}`,
+          "envelope-salutation": `${contact.title} ${contact.firstName} ${contact.lastName}`,
+        },
+        social: {},
+      };
+      sql.run(
+        `INSERT INTO contacts (id, title, first_name, last_name, email, phone, company, negotiator, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [index + 1, contact.title, contact.firstName, contact.lastName, contact.email, contact.phone, contact.company, contact.negotiator, JSON.stringify(details), createdAt, createdAt],
+      );
+    });
+
+    const companies = [
+      { name: "Example Holdings Ltd", registration: "SYNTHETIC-001", address: "1 Example Street, Sampletown", manager: "Jordan Example", fund: 0 },
+      { name: "Northwind Demo Ltd", registration: "SYNTHETIC-002", address: "2 Sample Road, Sampletown", manager: "Avery Demo", fund: 0 },
+      { name: "Contoso Example Ltd", registration: "SYNTHETIC-003", address: "3 Demo Avenue, Sampletown", manager: "Morgan Demo", fund: 0 },
+      { name: "Fabrikam Sample Ltd", registration: "SYNTHETIC-004", address: "4 Mock Lane, Sampletown", manager: "Jordan Example", fund: 0 },
+      { name: "Example Opportunity Fund", registration: "SYNTHETIC-FUND-001", address: "5 Test Square, Sampletown", manager: "Avery Demo", fund: 1 },
+    ];
+    companies.forEach((company, index) => {
+      const details = {
+        name: company.name,
+        companyCategoryId: "synthetic-category",
+        registrationNumber: company.registration,
+        holdingCompany: "",
+        companyTypeId: "synthetic-type",
+        description: "Synthetic demo company record.",
+        websiteUrl: `https://${company.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.example.test`,
+        email: `info${index + 1}@example.test`,
+        clientCarePageUrl: "",
+        clientCareStatusId: "synthetic-status",
+        relationshipManager: company.manager,
+        agreementName: company.name,
+        headOfficeLocationId: "synthetic-country",
+        tenantTypeId: "synthetic-tenant-type",
+        tenantSubTypeId: "synthetic-tenant-subtype",
+        investorTypeId: "synthetic-investor-type",
+        isFund: Boolean(company.fund),
+      };
+      sql.run(
+        `INSERT INTO companies (id, name, category_id, registration_number, website, email,
+                                client_care_status, relationship_manager, primary_address,
+                                is_fund, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [index + 1, company.name, "synthetic-category", company.registration, details.websiteUrl, details.email, "synthetic-status", company.manager, company.address, company.fund, JSON.stringify(details), createdAt, createdAt],
+      );
+    });
+
+    const properties = [
+      { type: "Property", name: "Example House", reference: "SYN-P-001", address: "1 Example Street", city: "Sampletown", propertyTypeId: "residential-property", propertyType: "Residential property", division: "residential", area: "department" },
+      { type: "Building", name: "Example House Building", reference: "SYN-B-002", address: "2 Example Street", city: "Sampletown", propertyTypeId: "residential-building", propertyType: "Residential building", division: "residential", area: "department" },
+      { type: "Development", name: "Example Development", reference: "SYN-D-003", address: "3 Example Road", city: "Sampletown", propertyTypeId: "development", propertyType: "Development", division: "residential", area: "region" },
+      { type: "Estate", name: "Example Estate", reference: "SYN-E-004", address: "4 Example Lane", city: "Sampletown", propertyTypeId: "residential-estate", propertyType: "Residential estate", division: "residential", area: "region" },
+      { type: "Portfolio", name: "Example Portfolio", reference: "SYN-PORT-005", address: "Multiple locations", city: "Sampletown", propertyTypeId: "unknown", propertyType: "Portfolio", division: "residential", area: "region" },
+    ];
+    properties.forEach((property, index) => {
+      const details = {
+        id: index + 1,
+        assetType: property.type,
+        propertyName: property.name,
+        uniqueReferenceCode: property.reference,
+        addressLine1: property.address,
+        city: property.city,
+        country: "synthetic-uk",
+        propertyTypeId: property.propertyTypeId,
+        propertyTypeLabel: property.propertyType,
+        divisionId: property.division,
+        agencyTypeId: "",
+        manager: "",
+        offices: "",
+        agents: "",
+        bedrooms: index === 0 ? "3" : "",
+        commercialArea: "",
+        importantInformation: "Synthetic demo property record.",
+        ownership: "Example Owner Ltd",
+        area: property.area,
+      };
+      sql.run(
+        `INSERT INTO properties (id, asset_type, asset_name, reference_code, address, city, country,
+                                 property_type, ownership, area, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [index + 1, property.type, property.name, property.reference, property.address, property.city, "synthetic-uk", property.propertyType, "Example Owner Ltd", property.area, JSON.stringify(details), createdAt, createdAt],
+      );
+    });
+
+    sql.run(
+      "INSERT INTO dashboard_settings (id, settings_json, updated_at) VALUES (1, ?, ?)",
+      [JSON.stringify({
+        widgets: ["Activities", "Callbacks", "Calendar"],
+        selectedScenario: "residential",
+        showKpis: true,
+        taskListMode: false,
+        currency: "GBP",
+      }), createdAt],
+    );
+
+    [
+      { summary: "Review Example House instruction", category: "Property", dueDate: "2026-01-20", status: "Open" },
+      { summary: "Call Jamie Sample", category: "Contact", dueDate: "2026-01-21", status: "In progress" },
+      { summary: "Prepare Northwind Demo Ltd brief", category: "Company", dueDate: "2026-01-22", status: "Open" },
+    ].forEach((task, index) => {
+      sql.run(
+        `INSERT INTO dashboard_tasks (id, summary, category, due_date, status)
+         VALUES (?, ?, ?, ?, ?)`,
+        [index + 1, task.summary, task.category, task.dueDate, task.status],
+      );
+    });
+
+    [
+      { widget: "Activities", count: 8, status: "3 open", summary: "Synthetic activity items" },
+      { widget: "Callbacks", count: 3, status: "1 due today", summary: "Synthetic callback reminders" },
+      { widget: "Calendar", count: 2, status: "Next 7 days", summary: "Synthetic calendar entries" },
+      { widget: "Notifications", count: 2, status: "Unread", summary: "Synthetic notifications" },
+    ].forEach(widget => {
+      sql.run(
+        `INSERT INTO dashboard_widget_data (widget_name, item_count, status, summary)
+         VALUES (?, ?, ?, ?)`,
+        [widget.widget, widget.count, widget.status, widget.summary],
+      );
+    });
+  }
+
+  async function initialize() {
+    if (typeof window.initSqlJs !== "function") {
+      throw new Error("The local SQLite WebAssembly runtime did not load. Reload the page and check that the prototype's vendor files are published.");
+    }
+    const sqlModule = await window.initSqlJs({
+      locateFile: filename => new URL(`vendor/sql.js/${filename}`, window.location.href).href,
+    });
+    SqlDatabase = sqlModule.Database;
+    storage = await openStorage();
+    const snapshot = await readSnapshot();
+    sql = snapshot ? new SqlDatabase(new Uint8Array(snapshot)) : new SqlDatabase();
+
+    const version = selectOne("PRAGMA user_version").user_version;
+    if (version < 1) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL DEFAULT '',
+            first_name TEXT NOT NULL,
+            last_name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '',
+            company TEXT NOT NULL DEFAULT '',
+            negotiator TEXT NOT NULL DEFAULT '',
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX contacts_name_idx ON contacts(last_name, first_name);
+          CREATE INDEX contacts_email_idx ON contacts(email);
+          CREATE TABLE companies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category_id TEXT NOT NULL DEFAULT '',
+            registration_number TEXT NOT NULL DEFAULT '',
+            website TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            client_care_status TEXT NOT NULL DEFAULT '',
+            relationship_manager TEXT NOT NULL DEFAULT '',
+            primary_address TEXT NOT NULL DEFAULT '',
+            is_fund INTEGER NOT NULL DEFAULT 0,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX companies_name_idx ON companies(name);
+          CREATE INDEX companies_registration_idx ON companies(registration_number);
+          CREATE TABLE properties (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_type TEXT NOT NULL,
+            asset_name TEXT NOT NULL,
+            reference_code TEXT NOT NULL UNIQUE,
+            address TEXT NOT NULL DEFAULT '',
+            city TEXT NOT NULL DEFAULT '',
+            country TEXT NOT NULL DEFAULT '',
+            property_type TEXT NOT NULL DEFAULT '',
+            ownership TEXT NOT NULL DEFAULT '',
+            area TEXT NOT NULL DEFAULT 'department',
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX properties_address_idx ON properties(address, city);
+          CREATE TABLE dashboard_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            settings_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE TABLE dashboard_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            summary TEXT NOT NULL,
+            category TEXT NOT NULL,
+            due_date TEXT NOT NULL,
+            status TEXT NOT NULL
+          );
+          CREATE TABLE dashboard_widget_data (
+            widget_name TEXT PRIMARY KEY,
+            item_count INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            summary TEXT NOT NULL
+          );
+        `);
+        seedRows();
+        sql.run("PRAGMA user_version = 1");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
+    return Object.freeze({
+      contactRows,
+      contactDuplicates,
+      saveContact,
+      companyRows,
+      companyDuplicates,
+      saveCompany,
+      propertyRows,
+      propertyDuplicates,
+      saveProperty,
+      getDashboard,
+      getDashboardTasks,
+      getWidgetData,
+      saveDashboard,
+      getCounts,
+      reset: async () => runTransaction(() => {
+        sql.run("DELETE FROM contacts");
+        sql.run("DELETE FROM companies");
+        sql.run("DELETE FROM properties");
+        sql.run("DELETE FROM dashboard_settings");
+        sql.run("DELETE FROM dashboard_tasks");
+        sql.run("DELETE FROM dashboard_widget_data");
+        seedRows();
+      }),
+    });
+  }
+
+  window.HubPrototypeDatabase = Object.freeze({ initialize });
+})();

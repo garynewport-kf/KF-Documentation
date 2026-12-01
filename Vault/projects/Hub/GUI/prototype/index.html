@@ -48,6 +48,8 @@
       .topbar { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 12px var(--inset); background: white; border-bottom: 1px solid var(--outline); }
       .environment { color: #555; }
       .documentation-link { color: var(--primary-dark); font-weight: 600; white-space: nowrap; }
+      .database-status { color: #555; }
+      .database-status[data-state="error"] { color: #a00024; }
       main { padding: var(--inset); }
       .notice { margin-bottom: 16px; padding: 10px 12px; border-left: 4px solid var(--primary); background: #fff; }
       .page-header, .toolbar, .tabs, .actions, .inline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -129,6 +131,8 @@
         <header class="topbar">
           <span class="environment">Contract-only portability proof</span>
           <span>Framework: HTML, CSS, vanilla JavaScript</span>
+          <span id="database-status" class="database-status" role="status" aria-live="polite">Starting local SQLite…</span>
+          <button id="reset-demo-data" class="secondary-button" type="button" disabled>Reset demo data</button>
           <a class="documentation-link" href="../">Back to GUI documentation</a>
         </header>
         <main id="content" tabindex="-1">
@@ -136,10 +140,14 @@
         </main>
       </div>
     </div>
+    <script src="vendor/sql.js/sql-wasm.js"></script>
+    <script src="database.js"></script>
     <script>
       const content = document.querySelector("#content");
       let navButtons = [];
       let contract;
+      let localDatabase;
+      let dashboardSettings = { widgets: [], selectedScenario: "residential", showKpis: true, taskListMode: false, currency: "GBP" };
       let activePage = "dashboard";
       let activeMenuGroupId = null;
       let draftWidgets = [];
@@ -149,37 +157,46 @@
       let contactSearchState = "idle";
       let contactSearchOutcome = "data";
       let contactSearchQuery = "";
+      let contactSearchResults = [];
       let contactNegotiatorFilter = "All (runtime enum)";
       let contactEmailDomain = false;
       let duplicateQuery = {};
       let duplicateState = "idle";
-      let duplicateResponseScenario = "empty";
+      let duplicateResponseScenario = "matches";
+      let contactDuplicateMatches = [];
       let fixturePanelsOpen = {};
       let contactDraft = createContactDraft();
       let contactState = "editing";
       let contactErrorMessage = "";
+      let contactSaveMode = "created";
+      let contactReturnPage = "contact-duplicate-check";
       let strongMatchScenario = "none";
       let createScenario = "success";
       let contactUserContext = "standard";
       let companySearchState = "idle";
       let companySearchOutcome = "data";
       let companySearchQuery = "";
+      let companySearchResults = [];
       let companyFiltersPanelOpen = false;
       let companyFilters = { address: "", createdFrom: "", createdTo: "", updatedFrom: "", updatedTo: "", includeFunds: false, includeCompanies: false, parentCompany: "", validity: "all", isHierarchyView: true };
       let companyDuplicateQuery = "";
       let companyDuplicateLocation = "";
       let companyDuplicateLocations = "";
       let companyDuplicateState = "idle";
-      let companyDuplicateOutcome = "empty";
+      let companyDuplicateOutcome = "matches";
+      let companyDuplicateResults = [];
       let companyDraft = createCompanyDraft();
       let companyState = "editing";
       let companyErrorMessage = "";
+      let companySaveMode = "created";
+      let companyReturnPage = "company-duplicate-check";
       let companyStrongMatchScenario = "none";
       let companyCreateScenario = "success";
       let companyUserContext = "standard";
       let propertySearchState = "idle";
       let propertySearchOutcome = "data";
       let propertySearchQuery = "";
+      let propertySearchResults = [];
       let propertyAreaScope = "all";
       let propertyAssetTypes = [];
       let propertyResultsView = "list";
@@ -188,11 +205,14 @@
       let propertyCheckState = "idle";
       let propertyCheckOutcome = "matches";
       let propertyCheckAddress = { addressLine1: "", city: "", country: "" };
+      let propertyCheckResults = [];
       let propertyDraft = createPropertyDraft();
       let propertyState = "editing";
-      let propertyDuplicateScenario = "match";
+      let propertyDuplicateScenario = "none";
       let propertyCreateScenario = "success";
       let propertyErrorMessage = "";
+      let propertySaveMode = "created";
+      let propertyReturnPage = "property-check";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -283,17 +303,19 @@
           dashboard: "My dashboard",
           "contact-search": "Contact search",
           "contact-duplicate-check": "Duplicate check",
-          "contact-add": "Create contact",
+          "contact-add": contactState === "saved" ? `Contact ${contactSaveMode}` : contactDraft.id ? "Edit contact" : "Create contact",
           "company-search": "Company search",
           "company-duplicate-check": "Company duplicate check",
-          "company-add": companyDraft.isFund ? "Create fund" : "Create company",
+          "company-add": companyState === "saved"
+            ? `${companyDraft.isFund ? "Fund" : "Company"} ${companySaveMode}`
+            : `${companyDraft.id ? "Edit" : "Create"} ${companyDraft.isFund ? "fund" : "company"}`,
           "property-search": "Property search",
           "property-check": "Property pre-create checks",
-          "property-add": "Create property",
+          "property-add": propertyState === "saved" ? `Property ${propertySaveMode}` : propertyDraft.id ? "Edit property" : "Create property",
         };
         const title = titles[activePage];
         updateNavigation();
-        content.append(element("div", "Demonstration only: no authenticated API calls, personal data, or persistent changes.", "notice"));
+        content.append(element("div", "Synthetic demo data only. Create and update actions use local SQLite in this browser; no API calls or personal data are used.", "notice"));
 
         const heading = element("div", undefined, "page-header");
         heading.append(element("h1", title));
@@ -320,6 +342,31 @@
         content.append(footer);
       }
 
+      function refreshDatabaseStatus(message) {
+        const status = document.querySelector("#database-status");
+        if (!localDatabase) return;
+        const counts = localDatabase.getCounts();
+        status.dataset.state = "ready";
+        status.textContent = message ||
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · saved in this browser`;
+      }
+
+      async function resetDemoData() {
+        if (!window.confirm("Reset all local demo records and dashboard settings to the original synthetic data?")) return;
+        const resetButton = document.querySelector("#reset-demo-data");
+        resetButton.disabled = true;
+        const status = document.querySelector("#database-status");
+        status.textContent = "Resetting local demo data…";
+        try {
+          await localDatabase.reset();
+          window.location.reload();
+        } catch (error) {
+          resetButton.disabled = false;
+          status.dataset.state = "error";
+          status.textContent = `Could not reset local SQLite data: ${error.message}`;
+        }
+      }
+
       function renderDashboard(page) {
         const scenario = element("label", "Test context (proof only): ");
         const select = element("select");
@@ -332,6 +379,8 @@
         select.value = selectedScenario;
         select.addEventListener("change", () => {
           selectedScenario = select.value;
+          dashboardSettings.selectedScenario = selectedScenario;
+          saveDashboardPreferences("Dashboard context saved to local SQLite.");
           render();
         });
         scenario.append(select);
@@ -340,12 +389,16 @@
 
         if (selectedScenario === "residential") {
           const kpi = element("label");
-          kpi.append(toggle("Show KPIs", true, visible => {
+          kpi.append(toggle("Show KPIs", dashboardSettings.showKpis, visible => {
+            dashboardSettings.showKpis = visible;
             document.querySelector("#kpi-region").hidden = !visible;
+            saveDashboardPreferences("Dashboard preferences saved to local SQLite.");
           }));
           toolbar.append(kpi);
-          toolbar.append(toggle("Task list mode", false, enabled => {
+          toolbar.append(toggle("Task list mode", dashboardSettings.taskListMode, enabled => {
+            dashboardSettings.taskListMode = enabled;
             document.querySelector("#task-region").hidden = !enabled;
+            saveDashboardPreferences("Dashboard preferences saved to local SQLite.");
           }));
         } else {
           ["Market", "Sector"].forEach(label => {
@@ -365,19 +418,38 @@
             toolbar.append(field);
           }
         }
-        toolbar.append(toggle("Currency: GBP (example)", true, () => {}));
-        toolbar.append(button("Refresh widgets", "secondary-button", () => announce("Refresh is not connected in this proof.")));
+        toolbar.append(toggle(`Currency: ${dashboardSettings.currency} (example)`, dashboardSettings.currency === "GBP", enabled => {
+          dashboardSettings.currency = enabled ? "GBP" : "USD";
+          saveDashboardPreferences("Dashboard preferences saved to local SQLite.");
+          render();
+        }));
+        toolbar.append(button("Refresh widgets", "secondary-button", async () => {
+          dashboardSettings.lastRefreshedAt = new Date().toISOString();
+          await saveDashboardPreferences("Local demo widgets refreshed and saved.");
+        }));
         content.append(toolbar);
 
         const kpiRegion = section("KPI report region", "card");
         kpiRegion.id = "kpi-region";
-        kpiRegion.append(element("p", "Report URL and authorization are runtime dependencies; no report is embedded."));
+        kpiRegion.hidden = !dashboardSettings.showKpis;
+        const counts = localDatabase.getCounts();
+        kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
         taskRegion.id = "task-region";
-        taskRegion.hidden = true;
-        taskRegion.append(element("p", "Categories must be loaded for the current service line."));
+        taskRegion.hidden = !dashboardSettings.taskListMode;
+        const tasks = element("div", undefined, "repeatable-list");
+        localDatabase.getDashboardTasks().forEach(task => {
+          const row = element("article", undefined, "repeatable-item");
+          const summary = element("div", undefined, "field");
+          summary.append(element("strong", task.summary));
+          summary.append(element("span", `${task.category} · Due ${task.dueDate}`));
+          row.append(summary, element("span", task.status, "muted"));
+          tasks.append(row);
+        });
+        taskRegion.append(tasks);
         content.append(taskRegion);
 
         const widgetSection = section("Widget editor", "card");
@@ -386,17 +458,16 @@
           actions.append(button("Add widget", "secondary-button", addWidget));
           actions.append(button("Reset to default", "secondary-button", resetWidgets));
           actions.append(button("Cancel changes", "secondary-button", cancelEdit));
-          const save = button("Save changes", "primary-button", () => announce("Not connected: no layout was persisted."));
-          save.disabled = true;
-          save.title = "The proof has no authenticated persistence API.";
-          actions.append(save);
+          actions.append(button("Save changes", "primary-button", saveDashboardChanges));
         }
         widgetSection.append(actions);
         const list = element("ul", undefined, "widget-list");
+        const widgetData = localDatabase.getWidgetData();
         draftWidgets.forEach((name, index) => {
           const row = element("li");
           row.append(element("span", name));
-          row.append(element("span", editing ? "Edit mode" : "Preview only", "muted"));
+          const data = widgetData.find(item => item.widgetName === name);
+          row.append(element("span", data ? `${data.itemCount} items · ${data.status}` : "No synthetic rows", "muted"));
           if (editing) row.append(button("Remove", "secondary-button", () => {
             draftWidgets.splice(index, 1);
             render();
@@ -404,7 +475,7 @@
           list.append(row);
         });
         widgetSection.append(list);
-        widgetSection.append(element("p", "Widget data, counters, and drill-downs are not mocked; each widget has independent runtime states.", "muted"));
+        widgetSection.append(element("p", "Widget content is a synthetic preview. Layout changes are saved in local SQLite.", "muted"));
         content.append(widgetSection);
         const status = element("p", "No live dashboard data requested.", "status");
         status.id = "proof-status";
@@ -490,32 +561,35 @@
 
         const results = section("Search results", "card");
         if (contactSearchState === "idle") {
-          results.append(element("p", "Search has not been executed. The API is intentionally disconnected in this proof."));
+          results.append(element("p", "Search the seeded synthetic contacts or leave the query blank to list every local demo record."));
         } else if (contactSearchState === "loading") {
-          results.append(element("p", "SearchContacts is in progress (simulated)."));
+          results.append(element("p", "Searching the local SQLite contacts table…"));
         } else if (contactSearchState === "empty") {
-          results.append(element("p", "No contacts matched these criteria (simulated)."));
+          results.append(element("p", "No local demo contacts matched these criteria."));
         } else if (contactSearchState === "error") {
-          results.append(element("p", "SearchContacts failed (simulated). Search criteria are preserved.", "error-message"));
+          results.append(element("p", "The simulated search failed. Search criteria are preserved.", "error-message"));
         } else {
-          const match = fixture.syntheticResult;
-          const row = element("div", undefined, "repeatable-item");
-          const summary = element("div", undefined, "field");
-          summary.append(element("strong", match.displayName));
-          summary.append(element("span", `Email: ${match.email}`));
-          summary.append(element("span", `Telephone: ${match.telephone}`));
-          row.append(summary);
-          row.append(button("Open synthetic contact", "secondary-button", () => {
-            announce("GetContact is not connected; this row is a synthetic fixture.");
-          }));
-          results.append(row);
+          results.append(element("p", `${contactSearchResults.length} local contact${contactSearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          contactSearchResults.forEach(match => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", match.displayName));
+            summary.append(element("span", `Email: ${match.email || "Not supplied"}`));
+            summary.append(element("span", `Telephone: ${match.phone || "Not supplied"}`));
+            summary.append(element("span", `Company: ${match.company || "Not supplied"}`));
+            row.append(summary);
+            row.append(button("Edit contact", "secondary-button", () => navigateTo("contact-add", match)));
+            rows.append(row);
+          });
+          results.append(rows);
         }
         results.append(button("Create new contact", "secondary-button", () => navigateTo("contact-duplicate-check")));
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchContacts");
         const statusText = contactSearchState === "loading"
-          ? `${operation.operationId}: loading (simulated)`
-          : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+          ? `${operation.operationId}: loading local SQLite query`
+          : `${operation.operationId}: local SQLite query (no API request)`;
         setStatus(content, statusText, contactSearchState === "error" ? "error" : "info");
       }
 
@@ -523,7 +597,18 @@
         contactSearchState = "loading";
         render();
         window.setTimeout(() => {
-          contactSearchState = contactSearchOutcome;
+          if (contactSearchOutcome === "error") {
+            contactSearchState = "error";
+          } else if (contactSearchOutcome === "empty") {
+            contactSearchResults = [];
+            contactSearchState = "empty";
+          } else {
+            const query = contactEmailDomain && contactSearchQuery.includes("@")
+              ? `@${contactSearchQuery.split("@").pop()}`
+              : contactSearchQuery;
+            contactSearchResults = localDatabase.contactRows(query, contactNegotiatorFilter);
+            contactSearchState = contactSearchResults.length ? "data" : "empty";
+          }
           if (activePage === page.id) render();
         }, 120);
       }
@@ -531,6 +616,7 @@
       function createCompanyDraft(candidate = {}) {
         const name = candidate.name || "";
         return {
+          id: candidate.id || null,
           name,
           companyCategoryId: "",
           registrationNumber: "",
@@ -666,36 +752,39 @@
           });
         }
         if (companySearchState === "idle") {
-          results.append(element("p", "Search has not been executed. The API is intentionally disconnected in this proof."));
+          results.append(element("p", "Search the seeded synthetic companies or leave the query blank to list every local demo record."));
         } else if (companySearchState === "loading") {
-          results.append(element("p", "SearchCompanies is in progress (simulated)."));
+          results.append(element("p", "Searching the local SQLite companies table…"));
         } else if (companySearchState === "empty") {
-          results.append(element("p", "No companies matched these criteria (simulated)."));
+          results.append(element("p", "No local demo companies matched these criteria."));
         } else if (companySearchState === "error") {
-          results.append(element("p", "SearchCompanies failed (simulated). Search criteria are preserved.", "error-message"));
+          results.append(element("p", "The simulated search failed. Search criteria are preserved.", "error-message"));
         } else {
-          const match = fixture.syntheticResult;
-          const row = element("div", undefined, "repeatable-item");
-          const summary = element("div", undefined, "field");
-          summary.append(element("strong", match.name));
-          summary.append(element("span", `Category: ${match.companyCategory}`));
-          summary.append(element("span", `Client-care status: ${match.clientCareStatus}`));
-          summary.append(element("span", `Website: ${match.website}`));
-          summary.append(element("span", `Relationship manager: ${match.relationshipManager}`));
-          summary.append(element("span", `Address: ${match.primaryAddress}`));
-          summary.append(element("span", `Markers: ${match.markers.join(", ")}`));
-          row.append(summary);
-          row.append(button("Open synthetic company", "secondary-button", () => {
-            announce("GetCompany is not connected; this row is a synthetic fixture.");
-          }));
-          results.append(row);
+          results.append(element("p", `${companySearchResults.length} local compan${companySearchResults.length === 1 ? "y" : "ies"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          companySearchResults.forEach(match => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", match.name));
+            summary.append(element("span", `Category: ${match.categoryId || "Not supplied"}`));
+            summary.append(element("span", `Registration number: ${match.registrationNumber || "Not supplied"}`));
+            summary.append(element("span", `Client-care status: ${match.clientCareStatus || "Not supplied"}`));
+            summary.append(element("span", `Website: ${match.website || "Not supplied"}`));
+            summary.append(element("span", `Relationship manager: ${match.relationshipManager || "Not supplied"}`));
+            summary.append(element("span", `Address: ${match.primaryAddress || "Not supplied"}`));
+            summary.append(element("span", `Type: ${match.isFund ? "Fund" : "Company"}`));
+            row.append(summary);
+            row.append(button("Edit company", "secondary-button", () => navigateTo("company-add", match)));
+            rows.append(row);
+          });
+          results.append(rows);
         }
         results.append(button("Create a company", "secondary-button", () => navigateTo("company-duplicate-check")));
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchCompanies");
         const statusText = companySearchState === "loading"
-          ? `${operation.operationId}: loading (simulated)`
-          : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+          ? `${operation.operationId}: loading local SQLite query`
+          : `${operation.operationId}: local SQLite query (no API request)`;
         setStatus(content, statusText, companySearchState === "error" ? "error" : "info");
       }
 
@@ -712,12 +801,7 @@
           event.preventDefault();
           if (!form.reportValidity()) return;
           propertyResultsPage = 0;
-          propertySearchState = "loading";
-          render();
-          window.setTimeout(() => {
-            propertySearchState = propertySearchOutcome;
-            if (activePage === page.id) render();
-          }, 120);
+          runPropertySearch(page);
         });
         const fields = element("div", undefined, "search-grid");
         appendTextField(fields, "property-search-query", "Property, asset, address or reference", {
@@ -773,32 +857,19 @@
 
         const results = section("Property search results", "card");
         if (propertySearchState === "idle") {
-          results.append(element("p", "Enter a query and submit to view the selected synthetic response."));
+          results.append(element("p", "Search the seeded synthetic properties using the local SQLite database."));
         } else if (propertySearchState === "loading") {
-          results.append(element("p", "SearchProperties is in progress (simulated)."));
+          results.append(element("p", "Searching the local SQLite properties table…"));
         } else if (propertySearchState === "error") {
-          results.append(element("p", "SearchProperties failed (simulated). Query and filters are preserved.", "error-message"));
+          results.append(element("p", "The simulated search failed. Query and filters are preserved.", "error-message"));
         } else if (propertySearchState === "empty") {
-          results.append(element("p", "No properties matched these criteria (simulated)."));
+          results.append(element("p", "No local demo properties matched these criteria."));
         } else {
-          const defaultTypes = propertyWideSearch
-            ? fixture.assetTypes.map(item => item.id)
-            : ["Property", "Building", "Development", "Estate"];
-          let matches = fixture.syntheticResults.filter(item =>
-            (propertyAssetTypes.length ? propertyAssetTypes.includes(item.assetType) : defaultTypes.includes(item.assetType)) &&
-            (propertyAreaScope === "all" || item.area === propertyAreaScope)
-          );
-          const query = propertySearchQuery.trim().toLowerCase();
-          if (query) {
-            matches = matches.filter(item =>
-              [item.assetName, item.uniqueReferenceCode, item.address, item.propertyType, item.ownership]
-                .some(value => value.toLowerCase().includes(query))
-            );
-          }
+          const matches = propertySearchResults;
           const pageSize = fixture.pageSize;
           const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
           const pageRows = matches.slice(propertyResultsPage * pageSize, (propertyResultsPage + 1) * pageSize);
-          results.append(element("p", `${matches.length} synthetic result${matches.length === 1 ? "" : "s"}${propertyWideSearch ? " (wide search)" : ""}.`));
+          results.append(element("p", `${matches.length} local result${matches.length === 1 ? "" : "s"}${propertyWideSearch ? " (wide search)" : ""}.`));
           const viewTabs = element("div", undefined, "tabs");
           ["list", "map"].forEach(view => {
             const tab = button(view === "list" ? "List view" : "Map preview", "secondary-button", () => {
@@ -810,7 +881,7 @@
           });
           results.append(viewTabs);
           if (!pageRows.length) {
-            results.append(element("p", "The synthetic data fixture contains no rows matching this query and filter combination."));
+            results.append(element("p", "The local SQLite database has no rows matching this query and filter combination."));
           } else if (propertyResultsView === "map") {
             results.append(element("p", "Map preview only; production map tiles and geocoding are runtime dependencies.", "muted"));
             const map = element("div", undefined, "property-map-preview");
@@ -830,9 +901,7 @@
               summary.append(element("span", `Address: ${item.address}`));
               summary.append(element("span", `Ownership: ${item.ownership}`));
               row.append(summary);
-              row.append(button("Open synthetic preview", "secondary-button", () => {
-                announce("Property preview is not connected; this row is synthetic.");
-              }));
+              row.append(button("Edit property", "secondary-button", () => navigateTo("property-add", item)));
               rows.append(row);
             });
             results.append(rows);
@@ -857,10 +926,10 @@
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchProperties");
         const statusText = propertySearchState === "loading"
-          ? `${operation.operationId}: loading (simulated)`
+          ? `${operation.operationId}: loading local SQLite query`
           : propertySearchState === "error"
-            ? `${operation.operationId} failed (simulated; not executed)`
-            : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+            ? `${operation.operationId} failed (simulated; no API request)`
+            : `${operation.operationId}: local SQLite query (no API request)`;
         setStatus(content, statusText, propertySearchState === "error" ? "error" : "info");
       }
 
@@ -868,7 +937,22 @@
         propertySearchState = "loading";
         render();
         window.setTimeout(() => {
-          propertySearchState = propertySearchOutcome;
+          if (propertySearchOutcome === "error") {
+            propertySearchState = "error";
+          } else if (propertySearchOutcome === "empty") {
+            propertySearchResults = [];
+            propertySearchState = "empty";
+          } else {
+            const defaultTypes = propertyWideSearch
+              ? page.portabilityFixture.assetTypes.map(item => item.id)
+              : ["Property", "Building", "Development", "Estate"];
+            propertySearchResults = localDatabase.propertyRows({
+              searchText: propertySearchQuery,
+              area: propertyAreaScope,
+              assetTypes: propertyAssetTypes.length ? propertyAssetTypes : defaultTypes,
+            });
+            propertySearchState = propertySearchResults.length ? "data" : "empty";
+          }
           if (activePage === page.id) render();
         }, 120);
       }
@@ -888,7 +972,20 @@
           propertyCheckState = "loading";
           render();
           window.setTimeout(() => {
-            propertyCheckState = propertyCheckOutcome;
+            if (propertyCheckOutcome === "error") {
+              propertyCheckState = "error";
+              propertyCheckResults = [];
+            } else if (propertyCheckOutcome === "empty") {
+              propertyCheckState = "empty";
+              propertyCheckResults = [];
+            } else {
+              propertyCheckResults = localDatabase.propertyDuplicates(
+                propertyCheckAddress.addressLine1,
+                propertyCheckAddress.city,
+                propertyCheckAddress.country,
+              );
+              propertyCheckState = propertyCheckResults.length ? "matches" : "empty";
+            }
             if (activePage === page.id) render();
           }, 120);
         });
@@ -917,14 +1014,14 @@
         if (propertyCheckState === "idle") {
           results.append(element("p", "Enter an address and check for potential existing assets before creating a property."));
         } else if (propertyCheckState === "loading") {
-          results.append(element("p", "SearchProperties is in progress (simulated)."));
+          results.append(element("p", "Checking the local SQLite properties table…"));
         } else if (propertyCheckState === "error") {
-          results.append(element("p", "SearchProperties failed (simulated). Address details are preserved; creation cannot continue until the check succeeds.", "error-message"));
+          results.append(element("p", "The simulated duplicate check failed. Address details are preserved; creation cannot continue until the check succeeds.", "error-message"));
         } else if (propertyCheckState === "empty") {
-          results.append(element("p", "No matching synthetic properties were found."));
+          results.append(element("p", "No matching local properties were found."));
           results.append(button("Create new property", "primary-button", () => navigateTo("property-add", propertyCheckAddress)));
         } else {
-          fixture.syntheticMatches.forEach(match => {
+          propertyCheckResults.forEach(match => {
             const row = element("article", undefined, "repeatable-item");
             const summary = element("div", undefined, "field");
             summary.append(element("strong", match.assetName));
@@ -933,25 +1030,32 @@
             summary.append(element("span", `Address: ${match.address}`));
             summary.append(element("span", `Ownership: ${match.ownership}`));
             row.append(summary);
+            row.append(button("Edit property", "secondary-button", () => navigateTo("property-add", match)));
             results.append(row);
           });
-          results.append(element("p", "Review the possible matches. Continuing creates a new synthetic property and does not change these records.", "muted"));
+          results.append(element("p", "Review the local matches. Creating a new record will not change these records.", "muted"));
           results.append(button("Create new property", "primary-button", () => navigateTo("property-add", propertyCheckAddress)));
         }
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchProperties");
         const statusText = propertyCheckState === "loading"
-          ? `${operation.operationId}: loading (simulated)`
+          ? `${operation.operationId}: loading local SQLite query`
           : propertyCheckState === "error"
-            ? `${operation.operationId} failed (simulated; not executed)`
-            : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+            ? `${operation.operationId} failed (simulated; no API request)`
+            : `${operation.operationId}: local SQLite query (no API request)`;
         setStatus(content, statusText, propertyCheckState === "error" ? "error" : "info");
       }
 
       function createPropertyDraft(candidate = {}) {
         return {
-          propertyTypeId: "",
-          divisionId: "",
+          id: candidate.id || null,
+          assetType: candidate.assetType || "",
+          uniqueReferenceCode: candidate.uniqueReferenceCode || "",
+          ownership: candidate.ownership || "Example Owner Ltd",
+          area: candidate.area || "department",
+          propertyTypeId: candidate.propertyTypeId || "",
+          propertyTypeLabel: candidate.propertyTypeLabel || "",
+          divisionId: candidate.divisionId || "",
           agencyTypeId: "",
           addressLine1: candidate.addressLine1 || "",
           city: candidate.city || "",
@@ -969,8 +1073,9 @@
       function renderPropertyAdd(page) {
         const fixture = page.portabilityFixture;
         if (propertyState === "saved") {
-          const confirmation = section("Prototype create result", "card");
-          confirmation.append(element("p", "CreateProperty succeeded in the synthetic fixture only. No API request was sent and no record was persisted."));
+          const confirmation = section("Local SQLite save result", "card");
+          confirmation.append(element("p", `Property ${propertySaveMode} in local SQLite. The change is saved in this browser.`));
+          confirmation.append(button("Edit this property", "secondary-button", () => navigateTo("property-add", propertyDraft)));
           confirmation.append(button("Create another property", "secondary-button", () => navigateTo("property-check")));
           confirmation.append(button("Return to Property Search", "secondary-button", () => navigateTo("property-search")));
           content.append(confirmation);
@@ -987,22 +1092,25 @@
         });
         content.append(fixturePanel);
         if (propertyState === "duplicate-resolution") {
-          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
-          const match = fixture.syntheticDuplicate;
-          duplicate.append(element("p", `${match.assetName} · ${match.uniqueReferenceCode}`));
-          duplicate.append(element("p", `${match.propertyType} — ${match.address}`));
-          duplicate.append(element("p", `Ownership: ${match.ownership}`));
-          duplicate.append(element("p", "Review before continuing. This is a synthetic match; no existing property is changed."));
-          duplicate.append(button("Continue with simulated creation", "primary-button", simulatePropertyCreate));
+          const duplicate = section("Potential duplicate (local demo data)", "card");
+          const matches = propertyCheckResults.length ? propertyCheckResults : [fixture.syntheticDuplicate];
+          matches.forEach(match => {
+            duplicate.append(element("p", `${match.assetName} · ${match.uniqueReferenceCode}`));
+            duplicate.append(element("p", `${match.propertyType} — ${match.address}`));
+            duplicate.append(element("p", `Ownership: ${match.ownership}`));
+            if (match.id) duplicate.append(button("Edit existing property", "secondary-button", () => navigateTo("property-add", match)));
+          });
+          duplicate.append(element("p", "Review the possible matches before continuing. Existing rows are not changed unless you edit them.", "muted"));
+          duplicate.append(button("Continue and save as new property", "primary-button", simulatePropertyCreate));
           duplicate.append(button("Return to editing", "secondary-button", () => {
             propertyState = "editing";
             render();
           }));
           content.append(duplicate);
         } else if (propertyState === "checking-duplicates") {
-          setStatus(content, "SearchProperties duplicate check is in progress (simulated).");
+          setStatus(content, "Checking local SQLite for duplicate properties…");
         } else if (propertyState === "creating") {
-          setStatus(content, "CreateProperty is in progress (simulated).");
+          setStatus(content, "Saving the property to local SQLite…");
         } else if (propertyState === "error") {
           setStatus(content, propertyErrorMessage || "The selected operation failed (simulated). Form values are preserved.", "error");
         }
@@ -1021,6 +1129,14 @@
           propertyDraft.propertyTypeId = value;
           const selected = fixture.propertyTypes.find(type => type.id === value);
           propertyDraft.divisionId = selected ? selected.division : "";
+          propertyDraft.propertyTypeLabel = selected ? selected.label : "";
+          propertyDraft.assetType = selected
+            ? selected.kind === "development" ? "Development"
+              : selected.kind === "building" ? "Building"
+                : selected.kind === "estate" ? "Estate"
+                  : selected.kind === "unknown" ? "Unknown"
+                    : "Property"
+            : "";
           render();
         }, true, { options: fixture.propertyTypes.map(type => ({ id: type.id, label: type.label })) });
         const selectedType = fixture.propertyTypes.find(type => type.id === propertyDraft.propertyTypeId);
@@ -1103,7 +1219,7 @@
 
         const footer = element("div", undefined, "sticky-actions");
         footer.append(button("Cancel", "secondary-button", cancelProperty));
-        const save = element("button", "Save property", "primary-button");
+        const save = element("button", propertyDraft.id ? "Update property" : "Save property", "primary-button");
         save.type = "submit";
         save.disabled = ["checking-duplicates", "creating", "duplicate-resolution"].includes(propertyState);
         footer.append(save);
@@ -1111,24 +1227,36 @@
         content.append(form);
         if (!["checking-duplicates", "creating", "error"].includes(propertyState)) {
           const operation = page.operations.find(item => item.operationId === "CreateProperty");
-          setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`);
+          setStatus(content, `${operation.operationId}: local SQLite create/update (no API request)`);
         }
       }
 
       function submitPropertyForm(form) {
         if (!form.reportValidity()) return;
         propertyErrorMessage = "";
+        propertySaveMode = propertyDraft.id ? "updated" : "created";
+        if (propertyDraft.id) {
+          simulatePropertyCreate();
+          return;
+        }
         propertyState = "checking-duplicates";
         render();
         window.setTimeout(() => {
           if (propertyDuplicateScenario === "error") {
             propertyState = "error";
             propertyErrorMessage = "SearchProperties duplicate check failed (simulated). Form values are preserved.";
-          } else if (propertyDuplicateScenario === "match") {
-            propertyState = "duplicate-resolution";
           } else {
-            simulatePropertyCreate();
-            return;
+            propertyCheckResults = localDatabase.propertyDuplicates(
+              propertyDraft.addressLine1,
+              propertyDraft.city,
+              propertyDraft.country,
+            );
+            if (propertyCheckResults.length || propertyDuplicateScenario === "match") {
+            propertyState = "duplicate-resolution";
+            } else {
+              simulatePropertyCreate();
+              return;
+            }
           }
           render();
         }, 120);
@@ -1137,11 +1265,22 @@
       function simulatePropertyCreate() {
         propertyState = "creating";
         render();
-        window.setTimeout(() => {
-          propertyState = propertyCreateScenario === "success" ? "saved" : "error";
-          propertyErrorMessage = propertyState === "error"
-            ? "CreateProperty failed (simulated). Form values are preserved."
-            : "";
+        window.setTimeout(async () => {
+          if (propertyCreateScenario === "error") {
+            propertyState = "error";
+            propertyErrorMessage = "The simulated property save failed. Form values are preserved.";
+          } else {
+            try {
+              propertyDraft.id = await localDatabase.saveProperty(propertyDraft);
+              if (!propertyDraft.uniqueReferenceCode) propertyDraft.uniqueReferenceCode = `LOCAL-PROP-${propertyDraft.id}`;
+              propertyState = "saved";
+              propertyErrorMessage = "";
+              refreshDatabaseStatus(`Property ${propertySaveMode} in local SQLite.`);
+            } catch (error) {
+              propertyState = "error";
+              propertyErrorMessage = `Local SQLite property save failed: ${error.message}`;
+            }
+          }
           render();
         }, 120);
       }
@@ -1153,7 +1292,7 @@
           country: propertyDraft.country,
         };
         propertyCheckState = "idle";
-        activePage = "property-check";
+        activePage = propertyReturnPage;
         editing = false;
         render();
       }
@@ -1163,7 +1302,16 @@
         companyFiltersPanelOpen = false;
         render();
         window.setTimeout(() => {
-          companySearchState = companySearchOutcome;
+          if (companySearchOutcome === "error") {
+            companySearchState = "error";
+          } else if (companySearchOutcome === "empty") {
+            companySearchResults = [];
+            companySearchState = "empty";
+          } else {
+            companySearchResults = localDatabase.companyRows(companySearchQuery)
+              .filter(item => companyFilters.includeFunds || !item.isFund);
+            companySearchState = companySearchResults.length ? "data" : "empty";
+          }
           if (activePage === page.id) render();
         }, 120);
       }
@@ -1184,7 +1332,18 @@
           companyDuplicateState = "loading";
           render();
           window.setTimeout(() => {
-            companyDuplicateState = companyDuplicateOutcome;
+            if (companyDuplicateOutcome === "error") {
+              companyDuplicateState = "error";
+              companyDuplicateResults = [];
+            } else if (companyDuplicateOutcome === "empty") {
+              companyDuplicateState = "empty";
+              companyDuplicateResults = [];
+            } else {
+              companyDuplicateResults = localDatabase.companyDuplicates(companyDuplicateQuery)
+                .filter(item => !companyDuplicateLocation.trim() ||
+                  item.primaryAddress.toLowerCase().includes(companyDuplicateLocation.trim().toLowerCase()));
+              companyDuplicateState = companyDuplicateResults.length ? "matches" : "empty";
+            }
             if (activePage === page.id) render();
           }, 120);
         });
@@ -1214,25 +1373,24 @@
 
         const results = section("Company duplicate-check results", "card");
         if (companyDuplicateState === "idle") {
-          results.append(element("p", "Enter a company name and submit to view the configured response scenario."));
+          results.append(element("p", "Search the local SQLite companies table for a possible match before creating a company."));
         } else if (companyDuplicateState === "loading") {
-          results.append(element("p", "SearchSelect is in progress (simulated)."));
+          results.append(element("p", "Checking the local SQLite companies table…"));
         } else if (companyDuplicateState === "error") {
-          results.append(element("p", "SearchSelect failed (simulated). Search criteria are preserved.", "error-message"));
+          results.append(element("p", "The simulated duplicate check failed. Search criteria are preserved.", "error-message"));
         } else if (companyDuplicateState === "matches") {
-          const match = fixture.syntheticMatch;
-          const row = element("div", undefined, "repeatable-item");
-          const summary = element("div", undefined, "field");
-          summary.append(element("strong", match.name));
-          summary.append(element("span", `Category: ${match.companyCategory}`));
-          summary.append(element("span", `Client-care status: ${match.clientCareStatus}`));
-          row.append(summary);
-          row.append(button("Open synthetic company", "secondary-button", () => {
-            announce("Company preview is not connected; this row is a synthetic fixture.");
-          }));
-          results.append(row);
+          companyDuplicateResults.forEach(match => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", match.name));
+            summary.append(element("span", `Registration number: ${match.registrationNumber || "Not supplied"}`));
+            summary.append(element("span", `Address: ${match.primaryAddress || "Not supplied"}`));
+            row.append(summary);
+            row.append(button("Edit existing company", "secondary-button", () => navigateTo("company-add", match)));
+            results.append(row);
+          });
         } else {
-          results.append(element("p", "No potential company matches were found (simulated)."));
+          results.append(element("p", "No matching local companies were found."));
         }
         if (["matches", "empty"].includes(companyDuplicateState)) {
           results.append(button("Create new company", "primary-button", () => {
@@ -1241,14 +1399,15 @@
         }
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchSelect");
-        setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`, companyDuplicateState === "error" ? "error" : "info");
+        setStatus(content, `${operation.operationId}: local SQLite query (no API request)`, companyDuplicateState === "error" ? "error" : "info");
       }
 
       function renderCompanyAdd(page) {
         const fixture = page.portabilityFixture;
         if (companyState === "saved") {
-          const confirmation = section("Prototype create result", "card");
-          confirmation.append(element("p", `${companyDraft.isFund ? "CreateCompany (fund)" : "CreateCompany"} succeeded in the prototype fixture only. No API request was sent and no record was persisted.`));
+          const confirmation = section("Local SQLite save result", "card");
+          confirmation.append(element("p", `${companyDraft.isFund ? "Fund" : "Company"} ${companySaveMode} in local SQLite. The change is saved in this browser.`));
+          confirmation.append(button("Edit this company", "secondary-button", () => navigateTo("company-add", companyDraft)));
           confirmation.append(button("Start another company", "secondary-button", () => navigateTo("company-add")));
           confirmation.append(button("Return to Company Search", "secondary-button", () => navigateTo("company-search")));
           content.append(confirmation);
@@ -1274,20 +1433,24 @@
         content.append(fixturePanel);
 
         if (companyState === "duplicate-resolution") {
-          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
-          duplicate.append(element("p", fixture.syntheticMatch.name));
-          duplicate.append(element("p", `Registration number: ${fixture.syntheticMatch.registrationNumber}`));
-          duplicate.append(element("p", "Review the possible registration match before continuing. This result is synthetic."));
-          duplicate.append(button("Continue with simulated creation", "primary-button", simulateCompanyCreate));
+          const duplicate = section("Potential duplicate (local demo data)", "card");
+          const matches = companyDuplicateResults.length ? companyDuplicateResults : [fixture.syntheticMatch];
+          matches.forEach(match => {
+            duplicate.append(element("p", match.name));
+            duplicate.append(element("p", `Registration number: ${match.registrationNumber || "Not supplied"}`));
+            if (match.id) duplicate.append(button("Edit existing company", "secondary-button", () => navigateTo("company-add", match)));
+          });
+          duplicate.append(element("p", "Review the possible matches before continuing. Existing rows are not changed unless you edit them.", "muted"));
+          duplicate.append(button("Continue and save as new company", "primary-button", simulateCompanyCreate));
           duplicate.append(button("Return to editing", "secondary-button", () => {
             companyState = "editing";
             render();
           }));
           content.append(duplicate);
         } else if (companyState === "checking-duplicates") {
-          setStatus(content, "SearchStrongMatch is in progress (simulated).");
+          setStatus(content, "Checking local SQLite for duplicate companies…");
         } else if (companyState === "creating") {
-          setStatus(content, "CreateCompany is in progress (simulated).");
+          setStatus(content, "Saving the company to local SQLite…");
         } else if (companyState === "error") {
           setStatus(content, companyErrorMessage || "The selected operation failed (simulated). Entered values are preserved.", "error");
         }
@@ -1392,7 +1555,7 @@
 
         const footer = element("div", undefined, "sticky-actions");
         footer.append(button("Cancel", "secondary-button", cancelCompany));
-        const save = element("button", "Save", "primary-button");
+        const save = element("button", companyDraft.id ? "Update company" : "Save", "primary-button");
         save.type = "submit";
         save.disabled = ["checking-duplicates", "creating"].includes(companyState);
         footer.append(save);
@@ -1403,6 +1566,11 @@
       function submitCompanyForm(form) {
         if (!form.reportValidity()) return;
         companyErrorMessage = "";
+        companySaveMode = companyDraft.id ? "updated" : "created";
+        if (companyDraft.id) {
+          simulateCompanyCreate();
+          return;
+        }
         if (companyDraft.registrationNumber.trim()) {
           companyState = "checking-duplicates";
           render();
@@ -1410,11 +1578,14 @@
             if (companyStrongMatchScenario === "error") {
               companyState = "error";
               companyErrorMessage = "SearchStrongMatch failed (simulated). Entered values are preserved.";
-            } else if (companyStrongMatchScenario === "match") {
-              companyState = "duplicate-resolution";
             } else {
-              simulateCompanyCreate();
-              return;
+              companyDuplicateResults = localDatabase.companyDuplicates(companyDraft.registrationNumber);
+              if (companyDuplicateResults.length || companyStrongMatchScenario === "match") {
+                companyState = "duplicate-resolution";
+              } else {
+                simulateCompanyCreate();
+                return;
+              }
             }
             render();
           }, 120);
@@ -1426,11 +1597,21 @@
       function simulateCompanyCreate() {
         companyState = "creating";
         render();
-        window.setTimeout(() => {
-          companyState = companyCreateScenario === "success" ? "saved" : "error";
-          companyErrorMessage = companyState === "error"
-            ? "CreateCompany failed (simulated). Entered values are preserved."
-            : "";
+        window.setTimeout(async () => {
+          if (companyCreateScenario === "error") {
+            companyState = "error";
+            companyErrorMessage = "The simulated company save failed. Entered values are preserved.";
+          } else {
+            try {
+              companyDraft.id = await localDatabase.saveCompany(companyDraft);
+              companyState = "saved";
+              companyErrorMessage = "";
+              refreshDatabaseStatus(`Company ${companySaveMode} in local SQLite.`);
+            } catch (error) {
+              companyState = "error";
+              companyErrorMessage = `Local SQLite company save failed: ${error.message}`;
+            }
+          }
           render();
         }, 120);
       }
@@ -1439,7 +1620,7 @@
         companyDraft = createCompanyDraft();
         companyState = "editing";
         companyErrorMessage = "";
-        activePage = "dashboard";
+        activePage = companyReturnPage;
         editing = false;
         render();
       }
@@ -1447,6 +1628,7 @@
       function createContactDraft(candidate = {}) {
         const blankPhone = () => ({ number: "", description: "", primary: false });
         return {
+          id: candidate.id || null,
           title: "",
           firstName: candidate.firstName || "",
           lastName: candidate.lastName || "",
@@ -1597,6 +1779,14 @@
         return status;
       }
 
+      function findContactDuplicates(searchValues, excludeId = null) {
+        const matches = new Map();
+        searchValues.filter(value => value && value.trim()).forEach(value => {
+          localDatabase.contactDuplicates(value, excludeId).forEach(record => matches.set(record.id, record));
+        });
+        return [...matches.values()];
+      }
+
       function renderContactDuplicateCheck(page) {
         const fixture = page.portabilityFixture;
         const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
@@ -1613,7 +1803,16 @@
           duplicateState = "loading";
           render();
           window.setTimeout(() => {
-            duplicateState = duplicateResponseScenario;
+            if (duplicateResponseScenario === "error") {
+              duplicateState = "error";
+              contactDuplicateMatches = [];
+            } else if (duplicateResponseScenario === "empty") {
+              duplicateState = "empty";
+              contactDuplicateMatches = [];
+            } else {
+              contactDuplicateMatches = findContactDuplicates(Object.values(duplicateQuery));
+              duplicateState = contactDuplicateMatches.length ? "matches" : "empty";
+            }
             render();
           }, 120);
         });
@@ -1643,33 +1842,43 @@
 
         const results = section("Duplicate-check results", "card");
         if (duplicateState === "idle") {
-          results.append(element("p", "Enter a contact name and submit to view the configured response scenario."));
+          results.append(element("p", "Search the local SQLite contacts table for a possible match before creating a contact."));
         } else if (duplicateState === "loading") {
-          results.append(element("p", "SearchSelect is in progress (simulated)."));
+          results.append(element("p", "Checking the local SQLite contacts table…"));
         } else if (duplicateState === "error") {
-          results.append(element("p", "SearchSelect failed (simulated). Search criteria are preserved.", "error-message"));
+          results.append(element("p", "The simulated duplicate check failed. Search criteria are preserved.", "error-message"));
         } else if (duplicateState === "matches") {
-          const match = fixture.syntheticMatch;
-          const row = element("div", undefined, "repeatable-item");
-          row.append(element("span", match.displayName));
-          row.append(button("Continue with this candidate", "secondary-button", () => navigateTo("contact-add", match)));
-          results.append(row);
+          contactDuplicateMatches.forEach(match => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", match.displayName));
+            summary.append(element("span", `Email: ${match.email || "Not supplied"}`));
+            summary.append(element("span", `Telephone: ${match.phone || "Not supplied"}`));
+            row.append(summary);
+            row.append(button("Edit existing contact", "secondary-button", () => navigateTo("contact-add", match)));
+            results.append(row);
+          });
+          results.append(button("Use a match to create a new contact", "secondary-button", () => {
+            const match = contactDuplicateMatches[0];
+            navigateTo("contact-add", { firstName: match.firstName, lastName: match.lastName });
+          }));
           results.append(button("Create new contact", "primary-button", () => navigateTo("contact-add")));
         } else {
-          results.append(element("p", "No potential matches were found (simulated)."));
+          results.append(element("p", "No matching local contacts were found."));
           results.append(button("Create new contact", "primary-button", () => navigateTo("contact-add")));
         }
         content.append(results);
         const operation = page.operations.find(item => item.operationId === "SearchSelect");
-        setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`);
+        setStatus(content, `${operation.operationId}: local SQLite query (no API request)`, duplicateState === "error" ? "error" : "info");
       }
 
       function renderContactAdd(page) {
         if (contactState === "saved") {
-          const confirmation = section("Prototype create result", "card");
-          confirmation.append(element("p", "CreateContact succeeded in the prototype fixture only. No API request was sent and no record was persisted."));
+          const confirmation = section("Local SQLite save result", "card");
+          confirmation.append(element("p", `Contact ${contactSaveMode} in local SQLite. The change is saved in this browser.`));
+          confirmation.append(button("Edit this contact", "secondary-button", () => navigateTo("contact-add", contactDraft)));
           confirmation.append(button("Start another contact", "secondary-button", () => navigateTo("contact-add")));
-          confirmation.append(button("Return to duplicate check", "secondary-button", returnToDuplicateCheck));
+          confirmation.append(button("Return to Contact Search", "secondary-button", () => navigateTo("contact-search")));
           content.append(confirmation);
           return;
         }
@@ -1692,19 +1901,25 @@
         content.append(fixturePanel);
 
         if (contactState === "duplicate-resolution") {
-          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
-          duplicate.append(element("p", fixture.syntheticMatch.displayName));
-          duplicate.append(element("p", "Review the match before continuing. This result is synthetic and is not a real contact."));
-          duplicate.append(button("Proceed with simulated creation", "primary-button", simulateCreate));
+          const duplicate = section("Potential duplicate (local demo data)", "card");
+          const matches = contactDuplicateMatches.length ? contactDuplicateMatches : [fixture.syntheticMatch];
+          matches.forEach(match => {
+            duplicate.append(element("p", match.displayName));
+            if (match.email) duplicate.append(element("p", `Email: ${match.email}`));
+            if (match.phone) duplicate.append(element("p", `Telephone: ${match.phone}`));
+            if (match.id) duplicate.append(button("Edit existing contact", "secondary-button", () => navigateTo("contact-add", match)));
+          });
+          duplicate.append(element("p", "Review the possible matches before continuing. Existing rows are not changed unless you edit them.", "muted"));
+          duplicate.append(button("Continue and save as new contact", "primary-button", simulateCreate));
           duplicate.append(button("Return to editing", "secondary-button", () => {
             contactState = "editing";
             render();
           }));
           content.append(duplicate);
         } else if (contactState === "checking-duplicates") {
-          setStatus(content, "SearchStrongMatch is in progress (simulated).");
+          setStatus(content, "Checking local SQLite for duplicate contacts…");
         } else if (contactState === "creating") {
-          setStatus(content, "CreateContact is in progress (simulated).");
+          setStatus(content, "Saving the contact to local SQLite…");
         } else if (contactState === "error") {
           setStatus(content, contactErrorMessage || "The selected operation failed (simulated). Entered values are preserved.", "error");
         }
@@ -1797,7 +2012,7 @@
 
         const footer = element("div", undefined, "sticky-actions");
         footer.append(button("Cancel", "secondary-button", returnToDuplicateCheck));
-        const save = element("button", "Save", "primary-button");
+        const save = element("button", contactDraft.id ? "Update contact" : "Save", "primary-button");
         save.type = "submit";
         save.disabled = ["checking-duplicates", "creating", "duplicate-resolution"].includes(contactState);
         footer.append(save);
@@ -2044,6 +2259,7 @@
       function submitContactForm(form) {
         if (!form.reportValidity()) return;
         contactErrorMessage = "";
+        contactSaveMode = contactDraft.id ? "updated" : "created";
         const validationFixtures = contract.pageContracts.find(item => item.id === "contact-add")
           .portabilityFixture.validationFixtures;
         const phones = Object.values(contactDraft.phones).flat().map(item => item.number.trim()).filter(Boolean);
@@ -2066,17 +2282,30 @@
           render();
           return;
         }
+        if (contactDraft.id) {
+          simulateCreate();
+          return;
+        }
         contactState = "checking-duplicates";
         render();
         window.setTimeout(() => {
           if (strongMatchScenario === "error") {
             contactState = "error";
             contactErrorMessage = "SearchStrongMatch failed (simulated). Entered values are preserved.";
-          } else if (strongMatchScenario === "matches") {
-            contactState = "duplicate-resolution";
           } else {
-            simulateCreate();
-            return;
+            const primaryEmail = contactDraft.emails.find(item => item.email.trim())?.email || "";
+            const primaryPhone = Object.values(contactDraft.phones).flat().find(item => item.number.trim())?.number || "";
+            contactDuplicateMatches = findContactDuplicates([
+              `${contactDraft.firstName} ${contactDraft.lastName}`,
+              primaryEmail,
+              primaryPhone,
+            ], contactDraft.id);
+            if (contactDuplicateMatches.length || strongMatchScenario === "matches") {
+              contactState = "duplicate-resolution";
+            } else {
+              simulateCreate();
+              return;
+            }
           }
           render();
         }, 120);
@@ -2085,24 +2314,50 @@
       function simulateCreate() {
         contactState = "creating";
         render();
-        window.setTimeout(() => {
-          contactState = createScenario === "success" ? "saved" : "error";
-          contactErrorMessage = contactState === "error"
-            ? "CreateContact failed (simulated). Entered values are preserved."
-            : "";
+        window.setTimeout(async () => {
+          if (createScenario === "error") {
+            contactState = "error";
+            contactErrorMessage = "The simulated contact save failed. Entered values are preserved.";
+          } else {
+            try {
+              contactDraft.id = await localDatabase.saveContact(contactDraft);
+              contactState = "saved";
+              contactErrorMessage = "";
+              refreshDatabaseStatus(`Contact ${contactSaveMode} in local SQLite.`);
+            } catch (error) {
+              contactState = "error";
+              contactErrorMessage = `Local SQLite contact save failed: ${error.message}`;
+            }
+          }
           render();
         }, 120);
       }
 
       function navigateTo(pageId, candidate) {
         if (pageId === "contact-add") {
-          contactDraft = createContactDraft(candidate || {});
+          if (activePage !== "contact-add") {
+            contactReturnPage = activePage === "contact-search" ? "contact-search" : "contact-duplicate-check";
+          }
+          const details = candidate && candidate.detailsJson ? JSON.parse(candidate.detailsJson) : null;
+          contactDraft = details
+            ? { ...createContactDraft(), ...details, id: candidate.id }
+            : candidate && candidate.id
+              ? { ...createContactDraft(), ...candidate }
+              : createContactDraft(candidate || {});
           contactState = "editing";
           contactErrorMessage = "";
         }
         if (pageId === "contact-duplicate-check") duplicateState = "idle";
         if (pageId === "company-add") {
-          companyDraft = createCompanyDraft(candidate || {});
+          if (activePage !== "company-add") {
+            companyReturnPage = activePage === "company-search" ? "company-search" : "company-duplicate-check";
+          }
+          const details = candidate && candidate.detailsJson ? JSON.parse(candidate.detailsJson) : null;
+          companyDraft = details
+            ? { ...createCompanyDraft(), ...details, id: candidate.id, isFund: Boolean(candidate.isFund) }
+            : candidate && candidate.id
+              ? { ...createCompanyDraft(), ...candidate }
+              : createCompanyDraft(candidate || {});
           companyState = "editing";
           companyErrorMessage = "";
         }
@@ -2116,7 +2371,27 @@
           propertyCheckState = "idle";
         }
         if (pageId === "property-add") {
-          propertyDraft = createPropertyDraft(candidate || {});
+          if (activePage !== "property-add") {
+            propertyReturnPage = activePage === "property-search" ? "property-search" : "property-check";
+          }
+          const details = candidate && candidate.detailsJson ? JSON.parse(candidate.detailsJson) : null;
+          propertyDraft = details
+            ? {
+              ...createPropertyDraft(candidate),
+              ...details,
+              id: candidate.id,
+              assetType: candidate.assetType || details.assetType,
+              uniqueReferenceCode: candidate.uniqueReferenceCode || details.uniqueReferenceCode,
+              ownership: candidate.ownership || details.ownership,
+              area: candidate.area || details.area,
+              propertyName: candidate.assetName || details.propertyName,
+              addressLine1: candidate.address || details.addressLine1,
+              city: candidate.city || details.city,
+              country: candidate.country || details.country,
+              propertyTypeLabel: candidate.propertyType || details.propertyTypeLabel,
+            }
+            : createPropertyDraft(candidate || {});
+          if (!details && candidate && candidate.id) propertyDraft = { ...propertyDraft, ...candidate };
           propertyState = "editing";
           propertyErrorMessage = "";
         }
@@ -2126,7 +2401,7 @@
       }
 
       function returnToDuplicateCheck() {
-        activePage = "contact-duplicate-check";
+        activePage = contactReturnPage;
         editing = false;
         render();
       }
@@ -2159,6 +2434,35 @@
         render();
       }
 
+      async function saveDashboardPreferences(message) {
+        try {
+          await localDatabase.saveDashboard({ ...dashboardSettings, widgets: [...savedWidgets] });
+          refreshDatabaseStatus(message);
+        } catch (error) {
+          const status = document.querySelector("#database-status");
+          status.dataset.state = "error";
+          status.textContent = `Could not save dashboard settings: ${error.message}`;
+          announce(status.textContent);
+        }
+      }
+
+      async function saveDashboardChanges() {
+        try {
+          const settings = { ...dashboardSettings, widgets: [...draftWidgets] };
+          await localDatabase.saveDashboard(settings);
+          dashboardSettings = settings;
+          savedWidgets = [...draftWidgets];
+          editing = false;
+          refreshDatabaseStatus("Dashboard layout saved to local SQLite.");
+          render();
+        } catch (error) {
+          const status = document.querySelector("#database-status");
+          status.dataset.state = "error";
+          status.textContent = `Could not save dashboard layout: ${error.message}`;
+          announce(status.textContent);
+        }
+      }
+
       function announce(message) {
         const status = document.querySelector("#proof-status");
         if (status) status.textContent = message;
@@ -2169,6 +2473,9 @@
           const response = await fetch("../specification/ui-contract.v1.json");
           if (!response.ok) throw new Error(`Contract request failed: ${response.status}`);
           contract = await response.json();
+          localDatabase = await window.HubPrototypeDatabase.initialize();
+          dashboardSettings = localDatabase.getDashboard();
+          selectedScenario = dashboardSettings.selectedScenario || "residential";
           const tokens = contract.designTokens;
           const bodyTypography = tokens.typography.body.split("/");
           document.documentElement.style.setProperty("--primary", tokens.colors.primary);
@@ -2183,10 +2490,17 @@
           document.documentElement.style.setProperty("--body-size", bodyTypography[0].trim());
           document.documentElement.style.setProperty("--body-line", bodyTypography[1].trim());
           renderNavigation(contract.navigation);
-          draftWidgets = [...contract.pageContracts.find(item => item.id === "dashboard").portabilityFixture.widgetInstances];
+          draftWidgets = [...dashboardSettings.widgets];
           savedWidgets = [...draftWidgets];
+          document.querySelector("#database-status").textContent = "Local SQLite is ready.";
+          document.querySelector("#reset-demo-data").disabled = false;
+          document.querySelector("#reset-demo-data").addEventListener("click", resetDemoData);
+          refreshDatabaseStatus();
           render();
         } catch (error) {
+          const status = document.querySelector("#database-status");
+          status.dataset.state = "error";
+          status.textContent = `Local prototype startup failed: ${error.message}`;
           content.replaceChildren(element("p", error.message));
           content.firstElementChild.setAttribute("role", "alert");
         }

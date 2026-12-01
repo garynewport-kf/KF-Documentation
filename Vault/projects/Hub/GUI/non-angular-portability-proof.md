@@ -10,7 +10,10 @@ and Create Contact routes, along with Company Search, duplicate check, and
 create. The Properties menu also provides Search, pre-create duplicate check,
 and Create flows. Contact, Company, and Property response/lookup scenarios are
 synthetic fixtures; the proof is not a replacement GUI and does not persist
-data.
+real business data. Synthetic contacts, companies, properties, tasks, and
+widget summaries are stored in SQLite running in the browser. Create/update
+operations and dashboard layout changes persist locally in IndexedDB-backed
+storage and can be restored with **Reset demo data**.
 
 The proof reads the versioned JSON instance at runtime. It demonstrates the
 documented shell, responsive columns, source design tokens, dashboard
@@ -18,40 +21,50 @@ role/service-line variants, widget-editor draft/cancel behavior, and contact
 search criteria/filter structure with synthetic data/empty/error outcomes. The
 Contact flow demonstrates required-field validation, duplicate-search
 match/empty/error states, candidate prepopulation, repeatable contact fields,
-context-specific validation, duplicate resolution, and simulated create
-success/error. The Company flow demonstrates search filters and hierarchy
-markers, name-based duplicate-check match/empty/error outcomes, create-form
+context-specific validation, duplicate resolution, local SQLite create/update,
+and simulated create-error handling. The Company flow demonstrates search
+filters and hierarchy markers, name-based duplicate-check match/empty/error outcomes, create-form
 required fields and role/fund variants, registration-number strong-match
-resolution, and simulated create success/error. Property Search supports
-synthetic outcomes, filters, list/map preview, paging, and query prepopulation;
-the address check and property form cover duplicates, conditional development
-fields, and simulated create outcomes. All operations are disconnected;
-Dashboard save remains disabled.
+resolution, local SQLite create/update, and simulated create-error handling.
+Property Search supports filters, list/map preview, paging, query
+prepopulation, and SQL-backed create/update. Contact and Company forms also
+create and update local SQL records. Search and duplicate checks query the
+seeded mock records. Dashboard KPIs, tasks, widget summaries, preferences, and
+editable layout use local data. External services and authenticated APIs
+remain disconnected.
 
 ## Validation
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
   parses with 856 paths and 953 operations; all 14 referenced operation IDs
-  resolve. MkDocs copies the prototype and its JSON contract as static files;
+  resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
+  JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
   header links back to the GUI documentation page.
 - Browser checks exercised all Dashboard contexts, the task-list toggle, widget
   add/remove/cancel, Contact Search data/empty/error results, duplicate-search
   validation and match/empty/error results, candidate prepopulation, Middle
   East phone/email requirement, normalized phone and email-domain duplicate
-  detection, strong-match resolution, and simulated create success/error with
-  preserved values and retry. Cancel returned to the prior duplicate-search
-  results. Company checks exercised search data/empty/error, duplicate
+  detection, strong-match resolution, local SQLite create/update, and simulated
+  create-error handling with preserved values and retry. Cancel returned to
+  the prior duplicate-search results. Company checks exercised search
+  data/empty/error, duplicate
   validation and match/empty/error, name prepopulation, required category,
   role- and fund-dependent fields, registration strong-match confirmation,
-  simulated create success/error, and cancel. Property checks exercised
+  local SQLite create/update, simulated create-error handling, and cancel.
+  Property checks exercised
   SearchProperties data/empty/error, area/type filters, list/map views, paging,
   widen search, address prepopulation, duplicate-check match/empty/error,
   required-field validation, development-dependent fields, duplicate
-  resolution, and simulated create failure/retry/success. No `/api` request or
+  resolution, local SQLite create/update, and simulated create failure/retry.
+  No `/api` request or
   JavaScript page error was observed. At a 390px viewport, Contact, Company,
   and Property forms fit without horizontal overflow.
+- Browser checks confirmed that contact, company, property, and dashboard
+  changes remain available after reload. Create confirmations showed the
+  correct created state, and their edit actions restored the saved form data.
+  Reset restored the seeded row counts and default dashboard settings.
 
 ## Assumptions recorded
 
@@ -65,24 +78,27 @@ Dashboard save remains disabled.
   because it does not load runtime translations.
 - Contact Search uses a synthetic result row; opening it does not call
   `GetContact`.
-- Contact search and creation outcomes are fixture-driven, not live API
-  responses. Contact addresses and business-history entries are simplified
+- Contact search, duplicate checks, and successful create/update operations
+  use local SQLite; simulated errors, strong-match outcomes, and runtime
+  lookup options remain fixtures. Contact addresses and business-history entries are simplified
   text editors because their nested production schemas are not yet fully
   described in the contract.
-- Company search, duplicate results, lookup choices, role context, and
-  create/strong-match outcomes are explicit synthetic fixtures. Company and
-  fund behavior is shown as a test-only mode selector; the product selects
+- Company search and duplicate matching use local SQLite; lookup choices,
+  role context, strong-match outcomes, and simulated errors are synthetic
+  fixtures. Company
+  and fund behavior is shown as a test-only mode selector; the product selects
   fund mode through the owning-company route context.
-- Property search, address-match results, divisions, property types, country
-  options, and create outcomes are explicit synthetic fixtures. The compact
-  form demonstrates representative conditional behavior, not every property
-  type's complete runtime-defined schema.
+- Property search, address duplicate checks, and successful create/update
+  operations use local SQLite. Divisions, property types, country options, and
+  simulated errors are fixtures. The compact form demonstrates representative
+  conditional behavior, not every property type's complete runtime-defined
+  schema.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
   rules and production error messages remain control/runtime dependencies.
-- Dashboard save, widget data, and realtime notifications are not simulated as
-  successful operations.
+- Dashboard settings and widget summaries use local SQLite data; realtime
+  notification delivery is not simulated.
 
 ## Gaps surfaced
 

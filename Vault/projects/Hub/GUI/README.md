@@ -27,8 +27,11 @@ routes, screen contracts, and coverage status.
 
 Use **Run prototype** in the MkDocs header to open the standalone GUI. MkDocs
 publishes the prototype HTML and its versioned JSON contract as static files;
-the prototype needs no Angular runtime, backend, or authenticated API. Its
-header includes a link back to this GUI documentation page.
+the prototype needs no Angular runtime, backend, or authenticated API. It
+starts with synthetic contact, company, property, task, and widget data. Local
+SQLite runs in the browser, and writes persist in browser storage across
+reloads; use **Reset demo data** in the prototype header to restore the seed
+records. The prototype header also links back to this GUI documentation page.
 
 ## Document set
 

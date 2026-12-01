@@ -6,6 +6,9 @@ machine-readable inventory is in
 [`specification/ui-contract.v1.json`](./specification/ui-contract.v1.json).
 The operation and model definitions are in the sanitized
 [OpenAPI v1 snapshot](./specification/openapi.v1.json).
+The standalone prototype additionally bundles sql.js 1.17.0 for its local
+SQLite database; that mock-data store is browser-only and is not a replacement
+for the production API or its authorization model.
 
 | Dependency | Source | Used for | Portability rule |
 |---|---|---|---|
@@ -21,6 +24,7 @@ The operation and model definitions are in the sanitized
 | Dashboard layout | `GET /dashboards`, `PUT /dashboards` | Per-user widget order, layout structure, options | Cancel discards unsaved edits; only Save persists. Incompatible contexts use a compatible default. |
 | Dashboard content | Widget-specific operations in OpenAPI | Counters, drill-downs, calendar, notifications | Load and report states independently per widget. |
 | User preferences | Current-user values and browser local storage | Default dashboard mode, KPI visibility expiry, selected context | Specify storage scope and expiry; do not treat these preferences as authorization. |
+| Standalone prototype database | Bundled sql.js 1.17.0 (SQLite WebAssembly) and IndexedDB | Synthetic data, create/update flows, dashboard settings | Keep all data local to the browser; **Reset demo data** restores the seed records. Never store real business data here. |
 | Notification events | SignalR notification hub | Unread count and notification-state updates | Realtime delivery is a separate dependency from successful initial page/API loading. |
 | Visual assets | Angular `src/assets/images/` | Hub/brand marks and domain navigation icons | Reuse the referenced assets; do not depend on Angular component or asset-loader behavior. |
 
