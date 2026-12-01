@@ -13,7 +13,9 @@
     { "id": "contact", "path": "/contact", "access": "authenticated", "contractRef": "../pages/contact.md", "coverage": "detailed" },
     { "id": "contact-duplicate-check", "path": "/contact/check", "access": "authenticated", "contractRef": "../pages/contact.md#duplicate-check", "coverage": "source-derived" },
     { "id": "contact-add", "path": "/contact/add", "access": "authenticated", "contractRef": "../pages/contact.md#contact-add", "coverage": "source-derived" },
-    { "id": "company", "path": "/company", "access": "authenticated", "contractRef": "../pages/company.md", "coverage": "source-derived" },
+    { "id": "company", "path": "/company", "access": "authenticated", "contractRef": "../pages/company.md#company-search", "coverage": "detailed" },
+    { "id": "company-duplicate-check", "path": "/company/check", "access": "authenticated", "contractRef": "../pages/company.md#duplicate-check", "coverage": "source-derived" },
+    { "id": "company-add", "path": "/company/add", "access": "authenticated", "contractRef": "../pages/company.md#company-add", "coverage": "source-derived" },
     { "id": "property", "path": "/property", "access": "authenticated", "contractRef": "../pages/property.md", "coverage": "source-derived" },
     { "id": "activity", "path": "/activity", "access": "authenticated", "contractRef": "../pages/activity.md", "coverage": "source-derived" },
     { "id": "development", "path": "/development", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
@@ -357,6 +359,248 @@
         { "kind": "source", "source": "KnightFrank.hub/src/app/contact/contact-add/contact-add.component.html and .ts" },
         { "kind": "source", "source": "KnightFrank.hub/src/app/contact/contact-add/contact-add-base.component.ts and common/contact-add-edit.schema.ts" }
       ]
+    },
+    {
+      "id": "company-search",
+      "route": "/company",
+      "contractRef": "../pages/company.md#company-search",
+      "regions": [
+        { "id": "company-search-toolbar", "role": "search", "summary": "Company query field and filter-panel command." },
+        { "id": "company-search-results", "role": "region", "summary": "Search options, hierarchy controls, configurable results table, paging, sorting, and empty state." },
+        { "id": "company-search-filters", "role": "complementary", "summary": "Location, profile, created/updated, scope, validity, and supplier-utility filter groups." }
+      ],
+      "controls": [
+        { "id": "company-search-query", "kind": "search", "labelKey": "COMPANY.SEARCH.QUERY_PLACEHOLDER", "default": "", "autocomplete": "off" },
+        { "id": "open-company-filters", "kind": "button", "labelKey": "COMMON.SEARCH.FILTERS", "opens": "company-search-filters" },
+        { "id": "company-address-filter", "kind": "text", "labelKey": "COMPANY.SEARCH.ADDRESS_PLACEHOLDER", "maxLength": 1000 },
+        { "id": "company-category-filter", "kind": "enum-multi-select", "labelKey": "COMPANY.CATEGORY", "optionsFrom": "CompanyCategory enum" },
+        { "id": "company-client-care-filter", "kind": "enum-multi-select", "labelKey": "COMPANY.CLIENT_CARE_STATUS", "optionsFrom": "ClientCareStatus enum" },
+        { "id": "company-created-date-range", "kind": "date-range", "label": "Created", "fields": ["from", "to"] },
+        { "id": "company-updated-date-range", "kind": "date-range", "label": "Updated", "fields": ["from", "to"] },
+        { "id": "company-created-by-users", "kind": "user-multi-select", "label": "Created by user", "optionsFrom": "Users lookup" },
+        { "id": "company-created-by-divisions", "kind": "enum-multi-select", "label": "Created by division", "optionsFrom": "Divisions lookup" },
+        { "id": "company-created-by-departments", "kind": "enum-multi-select", "label": "Created by department", "optionsFrom": "Departments lookup" },
+        { "id": "company-created-by-businesses", "kind": "enum-multi-select", "label": "Created by business", "optionsFrom": "Businesses lookup" },
+        { "id": "company-include-funds", "kind": "checkbox", "labelKey": "COMPANY.SEARCH.FUNDS" },
+        { "id": "company-include-companies", "kind": "checkbox", "labelKey": "COMPANY.SEARCH.COMPANIES" },
+        { "id": "company-hierarchy", "kind": "company-search", "labelKey": "COMPANY.SEARCH.FOR_A_COMPANY", "optionsFrom": "Company search", "maxResult": 100 },
+        { "id": "company-hierarchy-view", "kind": "switch", "label": "Hierarchy view", "default": true },
+        { "id": "company-validity", "kind": "radio-group", "labelKey": "COMPANY.SEARCH.COMPANY_VALIDATION", "options": ["All", "Valid", "Invalid"] },
+        { "id": "company-supplier-utility", "kind": "enum-multi-select", "labelKey": "COMPANY.PROPERTY_MANAGEMENT.UTILITY_TYPE", "optionsFrom": "TenancyUtilityType enum" },
+        { "id": "clear-company-filters", "kind": "button", "labelKey": "COMMON.CLEAR_ALL" },
+        { "id": "submit-company-search", "kind": "submit", "labelKey": "COMMON.SEARCH.SEARCH_BUTTON" }
+      ],
+      "actions": [
+        { "id": "search-companies", "operationId": "SearchCompanies", "trigger": "Submit query, filters, sorting, paging, or result configuration." },
+        { "id": "create-company-entry", "trigger": "Choose the create-company entry point; navigate to /company/check before creation." }
+      ],
+      "conditions": [
+        { "id": "company-hierarchy-default", "rule": "Search initializes hierarchy view to true when no saved filter value exists; the hierarchy-view filter is excluded from the visible filter count." },
+        { "id": "company-funds-mode", "rule": "Including funds disables hierarchy view before search; selecting a parent company enables hierarchy view." },
+        { "id": "company-search-runtime-options", "rule": "Category, client-care status, supplier utility, departments, businesses, saved grid configuration, and filter values are runtime data." }
+      ],
+      "operations": [
+        { "operationId": "SearchCompanies", "method": "POST", "path": "/companies/search", "requestSchema": "KnightFrank.Antares.Search.Company.Queries.CompaniesPageableQuery", "requestPagingFields": ["page", "size"], "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.SearchResult[KnightFrank.Antares.Search.Company.QueryResults.CompanyResult]", "responseFields": ["total", "size", "page", "data", "gridDefinition"] }
+      ],
+      "transitions": [
+        { "from": "idle", "event": "Submit query or filters", "to": "loading" },
+        { "from": "loading", "event": "Successful response with rows", "to": "data" },
+        { "from": "loading", "event": "Successful response with no rows", "to": "empty" },
+        { "from": "loading", "event": "Request failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "Search has not been submitted." },
+        { "id": "loading", "meaning": "Search is in progress; conflicting actions are disabled." },
+        { "id": "data", "meaning": "Configurable, pageable company result table with hierarchy markers." },
+        { "id": "empty", "meaning": "No companies matched; show empty guidance and preserve filters." },
+        { "id": "error", "meaning": "Surface the search failure and preserve query/filter state." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "data", "label": "Synthetic company result", "state": "data" },
+          { "id": "empty", "label": "No results", "state": "empty" },
+          { "id": "error", "label": "Search error", "state": "error" }
+        ],
+        "syntheticResult": {
+          "name": "Example Holdings Ltd (synthetic fixture)",
+          "companyCategory": "Synthetic category",
+          "clientCareStatus": "Synthetic status",
+          "website": "example.test",
+          "relationshipManager": "Jordan Example",
+          "primaryAddress": "Example address (synthetic)",
+          "markers": ["Holding", "KF verified"],
+          "availableMarkers": ["Client", "Holding", "KF verified", "Child", "Fund"]
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/search/company-search.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/search/company-search.schema.ts and company-search.config.ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/search/company-search-result-table/company-search-result-table.component.html" }
+      ]
+    },
+    {
+      "id": "company-duplicate-check",
+      "route": "/company/check",
+      "contractRef": "../pages/company.md#duplicate-check",
+      "regions": [
+        { "id": "company-duplicate-search", "role": "search", "summary": "Required company-name lookup with optional location criteria." },
+        { "id": "company-duplicate-results", "role": "region", "summary": "Potential company matches, empty guidance, request errors, and a create-new action after a completed search." }
+      ],
+      "controls": [
+        { "id": "duplicate-company-name", "kind": "company-search", "labelKey": "CONTACT.SEARCHANDSELECT.COMPANY_NAME", "required": true, "optionsFrom": "Company search", "allowAnyInput": true },
+        { "id": "duplicate-company-location", "kind": "text", "labelKey": "CONTACT.SEARCHANDSELECT.LOCATION", "maxLength": 400 },
+        { "id": "duplicate-company-locations", "kind": "multi-value-text", "labelKey": "CONTACT.SEARCHANDSELECT.LOCATION", "maxLength": 400 },
+        { "id": "search-company-duplicates", "kind": "submit", "labelKey": "COMMON.SEARCH.SEARCH_BUTTON" },
+        { "id": "create-new-company", "kind": "button", "labelKey": "CONTACT.SEARCHANDSELECT.CREATE_NEW_COMPANY", "visibleWhen": "A duplicate search has completed", "route": "/company/add" }
+      ],
+      "actions": [
+        { "id": "search-company-duplicates", "operationId": "SearchSelect", "trigger": "Submit a valid company-name duplicate search." },
+        { "id": "continue-to-company-add", "trigger": "Choose Create new company; route to /company/add and prepopulate the searched name." }
+      ],
+      "conditions": [
+        { "id": "company-duplicate-mode", "rule": "CompanyDuplicateCheck mode returns company results, requires company name, and hides contact name, phone, and email controls; location criteria remain optional." },
+        { "id": "company-create-prepopulation", "rule": "The create action uses the entered company name as the new entity name; the add page initializes agreement name from that name." }
+      ],
+      "operations": [
+        { "operationId": "SearchSelect", "method": "POST", "path": "/contacts/searchselect", "requestSchema": "KnightFrank.Antares.Search.Contact.Queries.ContactSearchSelectPageableQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Contact.QueryResults.ContactSearchSelectResult]" }
+      ],
+      "transitions": [
+        { "from": "idle", "event": "Submit criteria", "to": "validating" },
+        { "from": "validating", "event": "Valid company name", "to": "loading" },
+        { "from": "loading", "event": "Successful response with matches", "to": "matches" },
+        { "from": "loading", "event": "Successful response with no matches", "to": "empty" },
+        { "from": "matches or empty", "event": "Create new company", "to": "company-add" },
+        { "from": "loading", "event": "Request failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "No duplicate search has completed." },
+        { "id": "validating", "meaning": "Require company name and apply configured control validation." },
+        { "id": "loading", "meaning": "Duplicate search is in progress." },
+        { "id": "matches", "meaning": "Potential company matches are shown for review." },
+        { "id": "empty", "meaning": "No potential company matches; create-new action is available." },
+        { "id": "error", "meaning": "Show the failed operation and preserve criteria for retry." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "matches", "label": "Potential matches", "state": "matches" },
+          { "id": "empty", "label": "No matches", "state": "empty" },
+          { "id": "error", "label": "Search error", "state": "error" }
+        ],
+        "syntheticMatch": {
+          "name": "Example Holdings Ltd (synthetic fixture)",
+          "companyCategory": "Synthetic category",
+          "clientCareStatus": "Synthetic status"
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/company-duplicate-check/company-duplicate-check.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/common/components/search-select-contact/search-select-contact.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/common/components/search-select-contact/search-select-criteria-configurator.ts and search-select-contact.schema.ts" }
+      ]
+    },
+    {
+      "id": "company-add",
+      "route": "/company/add",
+      "contractRef": "../pages/company.md#company-add",
+      "regions": [
+        { "id": "company-identity", "role": "region", "summary": "Company or fund name, required category, and alternative-information notice." },
+        { "id": "company-basic-information", "role": "region", "summary": "Registration, holding company, type, description, website, email, client-care details, relationship manager, and agreement name." },
+        { "id": "company-additional-information", "role": "region", "summary": "Head-office location, tenant type/subtype, and investor type." },
+        { "id": "company-actions", "role": "group", "summary": "Sticky Cancel and Save actions." }
+      ],
+      "controls": [
+        { "id": "company-name", "kind": "text", "labelKey": "COMPANY.NAME", "required": true, "maxLength": 128 },
+        { "id": "company-category", "kind": "enum-select", "labelKey": "COMPANY.CATEGORY", "required": true, "optionsFrom": "CompanyCategory enum" },
+        { "id": "company-registration-number", "kind": "text", "labelKey": "COMPANY.REGISTRATION_NUMBER" },
+        { "id": "company-holding-company", "kind": "company-search", "labelKey": "COMPANY.HOLDING_LABEL", "visibleWhen": "Not creating a fund" },
+        { "id": "company-type", "kind": "enum-select", "labelKey": "COMPANY.TYPE", "visibleWhen": "Current user has SystemAdministrator role", "optionsFrom": "CompanyType enum" },
+        { "id": "company-description", "kind": "text-area", "labelKey": "COMPANY.DESCRIPTION" },
+        { "id": "company-website", "kind": "url", "labelKey": "COMPANY.WEBSITE", "maxLength": 2500 },
+        { "id": "company-email", "kind": "email", "labelKey": "COMPANY.EMAIL", "maxLength": 128 },
+        { "id": "company-client-care-url", "kind": "url", "labelKey": "COMPANY.CLIENT_CARE_WEBSITE", "maxLength": 2500 },
+        { "id": "company-client-care-status", "kind": "enum-select", "labelKey": "COMPANY.CLIENT_CARE_STATUS", "activeWhen": "Current user has SystemAdministrator or BDUTeamMember role", "optionsFrom": "ClientCareStatus enum" },
+        { "id": "company-relationship-manager", "kind": "user-search", "labelKey": "COMPANY.RELATIONSHIP_MANAGER" },
+        { "id": "company-agreement-name", "kind": "text-area", "labelKey": "COMPANY.AGREEMENT_NAME", "maxLength": 250 },
+        { "id": "company-head-office-location", "kind": "country-select", "labelKey": "COMPANY.HEAD_OFFICE_LOCATION", "optionsFrom": "Country lookup" },
+        { "id": "company-tenant-type", "kind": "tenant-type-select", "optionsFrom": "Tenant type lookup" },
+        { "id": "company-tenant-subtype", "kind": "tenant-subtype-select", "optionsFrom": "Tenant subtype lookup" },
+        { "id": "company-investor-type", "kind": "enum-select", "labelKey": "COMPANY.INVESTOR_TYPE", "optionsFrom": "InvestorType enum" },
+        { "id": "cancel-company", "kind": "button", "labelKey": "COMMON.CANCEL", "persists": false },
+        { "id": "save-company", "kind": "submit", "labelKey": "COMMON.SAVE", "disabledWhen": "Saving" }
+      ],
+      "actions": [
+        { "id": "check-company-registration-match", "operationId": "SearchStrongMatch", "trigger": "Submit a valid company with a non-empty registration number." },
+        { "id": "create-company", "operationId": "CreateCompany", "trigger": "No registration match exists, or the user confirms creation after a match." }
+      ],
+      "conditions": [
+        { "id": "company-required-fields", "rule": "Company name and category are required; only company name has a configured maximum length of 128." },
+        { "id": "company-fund-form", "rule": "An owningId query parameter initializes fund mode and owning company; fund mode changes the title and hides the holding-company section." },
+        { "id": "company-role-fields", "rule": "Company type is hidden unless the current user is SystemAdministrator. Client-care status is active for SystemAdministrator or BDUTeamMember." },
+        { "id": "company-name-agreement", "rule": "Changing company name also sets agreement name; duplicate-check prepopulation initializes agreement name from the searched company name." },
+        { "id": "company-registration-check", "rule": "A non-empty registration number triggers a boolean strong-match check and a confirmation step if a match exists; an empty registration number skips that check." },
+        { "id": "company-url-formatting", "rule": "Website and client-care URLs are formatted with a protocol before the create request." }
+      ],
+      "operations": [
+        { "operationId": "SearchStrongMatch", "method": "POST", "path": "/companies/strongmatch", "requestSchema": "KnightFrank.Antares.Domain.Company.Queries.StrongMatchCompanyQuery", "responseSchema": "boolean" },
+        { "operationId": "CreateCompany", "method": "POST", "path": "/companies", "requestSchema": "KnightFrank.Antares.Domain.Company.Commands.CreateCompanyCommand", "responseSchema": "string" }
+      ],
+      "transitions": [
+        { "from": "editing", "event": "Submit", "to": "validating" },
+        { "from": "validating", "event": "Required fields valid and registration number present", "to": "checking-duplicates" },
+        { "from": "validating", "event": "Required fields valid and registration number empty", "to": "creating" },
+        { "from": "checking-duplicates", "event": "Strong match found", "to": "duplicate-resolution" },
+        { "from": "checking-duplicates", "event": "No strong match", "to": "creating" },
+        { "from": "duplicate-resolution", "event": "Confirm creation", "to": "creating" },
+        { "from": "creating", "event": "Create succeeds", "to": "saved" },
+        { "from": "checking-duplicates or creating", "event": "Request failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Company details are being entered; no persistence has occurred." },
+        { "id": "validating", "meaning": "Validate required company name and category." },
+        { "id": "checking-duplicates", "meaning": "Registration-number strong-match request is in progress." },
+        { "id": "duplicate-resolution", "meaning": "A possible registration match requires confirmation before create." },
+        { "id": "creating", "meaning": "Create request is pending; prevent duplicate submission." },
+        { "id": "saved", "meaning": "Create succeeded; source navigates to the new company record." },
+        { "id": "error", "meaning": "Surface the failed operation and preserve entered values." }
+      ],
+      "portabilityFixture": {
+        "userContexts": [
+          { "id": "standard", "label": "Standard user" },
+          { "id": "system-administrator", "label": "System Administrator" },
+          { "id": "bdu-team-member", "label": "BDU Team Member" }
+        ],
+        "formModes": [
+          { "id": "company", "label": "Company" },
+          { "id": "fund", "label": "Fund (owning-company route fixture)" }
+        ],
+        "lookupOptions": {
+          "companyCategory": [{ "id": "synthetic-category", "label": "Synthetic category" }],
+          "companyType": [{ "id": "synthetic-type", "label": "Synthetic company type" }],
+          "clientCareStatus": [{ "id": "synthetic-status", "label": "Synthetic client-care status" }],
+          "headOfficeLocation": [{ "id": "synthetic-country", "label": "Synthetic country" }],
+          "tenantType": [{ "id": "synthetic-tenant-type", "label": "Synthetic tenant type" }],
+          "tenantSubType": [{ "id": "synthetic-tenant-subtype", "label": "Synthetic tenant subtype" }],
+          "investorType": [{ "id": "synthetic-investor-type", "label": "Synthetic investor type" }]
+        },
+        "strongMatchScenarios": [
+          { "id": "none", "label": "No registration match", "state": "creating" },
+          { "id": "match", "label": "Registration match found", "state": "duplicate-resolution" },
+          { "id": "error", "label": "Strong-match request error", "state": "error" }
+        ],
+        "createScenarios": [
+          { "id": "success", "label": "Create succeeds", "state": "saved" },
+          { "id": "error", "label": "Create request error", "state": "error" }
+        ],
+        "syntheticMatch": {
+          "name": "Example Holdings Ltd (synthetic fixture)",
+          "registrationNumber": "SYNTHETIC-001"
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/company-add/company-add.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/company/common/company-add-edit.schema.ts and company-add/company-add.config.ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/common/models/business/company/company-base-model.ts" }
+      ]
     }
   ],
   "runtimeDependencies": [
@@ -367,6 +611,7 @@
     { "id": "task-list-categories", "kind": "lookup", "source": "GetTaskListCategories: GET /dashboards/taskListCategories/{serviceLineId}", "consumers": ["dashboard task-list filters and category selection"] },
     { "id": "dashboard-layout", "kind": "user-configuration", "source": "GetDashboard and CreateOrUpdateDashboard", "consumers": ["widget order", "layout structure", "widget options"], "fallback": "Reset to a compatible default when missing or incompatible; only explicit save persists edits." },
     { "id": "enums-and-lookups", "kind": "runtime-data", "source": "Enum/resource APIs and page-specific edit/search configuration operations", "consumers": ["select options", "field visibility", "defaults", "validation rules"] },
+    { "id": "company-lookups-and-role-context", "kind": "runtime-data", "source": "CompanyCategory, CompanyType, ClientCareStatus, InvestorType, Country, tenant-type lookups, and CurrentUserProvider roles", "consumers": ["company search filters", "company add fields and visibility", "fund/company context"], "fallback": "Do not replace unavailable options or role context with assumed product values." },
     { "id": "contact-phone-normalization", "kind": "runtime-data", "source": "CountryService.get() initializes FormatTelephoneService", "consumers": ["country dialling codes used to normalize contact phone duplicate keys"] },
     { "id": "contact-email-domain-synonyms", "kind": "configuration", "source": "emailDomainsSynonyms app setting via GeneralConfigProvider.getEmailDomainsSynonyms()", "consumers": ["canonical email domains used for contact email duplicate detection"] },
     { "id": "dashboard-data", "kind": "business-data", "source": "Operations under /widgets in openapi.v1.json", "consumers": ["counters", "drill-down rows", "calendar", "notifications"], "fallback": "Independent loading, empty, warning and error states per widget." },
@@ -397,6 +642,7 @@
       { "route": "/contact", "field": "telephoneText", "rule": "minLength 5; maxLength 128", "source": "contact-search.schema.ts" },
       { "route": "/contact", "field": "noteText", "rule": "minLength 3; maxLength 4000", "source": "contact-search.schema.ts" },
       { "route": "/contact", "field": "companyJobTitle", "rule": "maxLength 4000", "source": "contact-search.schema.ts" },
+      { "route": "/company/add", "field": "companyName and companyCategory", "rule": "required; companyName maxLength 128", "source": "company-add.config.ts and company-add-edit.schema.ts" },
       { "route": "/dashboard", "field": "dashboard-layout", "rule": "Cancel discards; explicit Save persists through CreateOrUpdateDashboard.", "source": "dashboard-view.component.ts" }
     ]
   },
@@ -482,8 +728,8 @@
   "portabilityProof": {
     "status": "validated",
     "implementation": "../prototype/index.html",
-    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution"],
-    "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Contact API responses use explicit synthetic fixtures.", "All interactions are local, illustrative, and non-persistent."]
+    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution", "Company search", "Company duplicate check", "Company add and registration-number strong-match resolution"],
+    "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Contact and Company API responses and lookup values use explicit synthetic fixtures.", "All interactions are local, illustrative, and non-persistent."]
   },
   "p4": {
     "status": "blocked",

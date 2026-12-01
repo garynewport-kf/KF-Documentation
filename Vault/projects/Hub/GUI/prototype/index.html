@@ -76,6 +76,9 @@
       .filters label { display: flex; align-items: center; gap: 8px; }
       .contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
       .contact-fieldsets { display: grid; gap: 12px; }
+      .company-form { display: grid; gap: 12px; }
+      .company-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .company-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
       .field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
       .repeatable-list { display: grid; gap: 10px; margin: 12px 0; }
       .repeatable-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; border: 1px solid var(--outline); background: white; }
@@ -107,7 +110,7 @@
         .brand { margin: 0 0 8px; font-size: 16px; }
         .rail nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .topbar, main { padding: 12px; }
-        .grid, .search-grid, .contact-grid, .filters { grid-template-columns: 1fr; }
+        .grid, .search-grid, .contact-grid, .company-form-grid, .company-filter-grid, .filters { grid-template-columns: 1fr; }
       }
     </style>
   </head>
@@ -120,6 +123,9 @@
           <button type="button" data-page="contact-search">Contact Search</button>
           <button type="button" data-page="contact-duplicate-check" aria-current="false">Duplicate check</button>
           <button type="button" data-page="contact-add" aria-current="false">Create contact</button>
+          <button type="button" data-page="company-search" aria-current="false">Company Search</button>
+          <button type="button" data-page="company-duplicate-check" aria-current="false">Company duplicate check</button>
+          <button type="button" data-page="company-add" aria-current="false">Create company</button>
         </nav>
       </aside>
       <div class="workspace">
@@ -156,6 +162,22 @@
       let strongMatchScenario = "none";
       let createScenario = "success";
       let contactUserContext = "standard";
+      let companySearchState = "idle";
+      let companySearchOutcome = "data";
+      let companySearchQuery = "";
+      let companyFiltersPanelOpen = false;
+      let companyFilters = { address: "", createdFrom: "", createdTo: "", updatedFrom: "", updatedTo: "", includeFunds: false, includeCompanies: false, parentCompany: "", validity: "all", isHierarchyView: true };
+      let companyDuplicateQuery = "";
+      let companyDuplicateLocation = "";
+      let companyDuplicateLocations = "";
+      let companyDuplicateState = "idle";
+      let companyDuplicateOutcome = "empty";
+      let companyDraft = createCompanyDraft();
+      let companyState = "editing";
+      let companyErrorMessage = "";
+      let companyStrongMatchScenario = "none";
+      let companyCreateScenario = "success";
+      let companyUserContext = "standard";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -196,6 +218,9 @@
           "contact-search": "Contact search",
           "contact-duplicate-check": "Duplicate check",
           "contact-add": "Create contact",
+          "company-search": "Company search",
+          "company-duplicate-check": "Company duplicate check",
+          "company-add": companyDraft.isFund ? "Create fund" : "Create company",
         };
         const title = titles[activePage];
         navButtons.forEach(node => node.setAttribute("aria-current", node.dataset.page === activePage ? "page" : "false"));
@@ -210,7 +235,10 @@
         if (activePage === "dashboard") renderDashboard(page);
         else if (activePage === "contact-search") renderContactSearch(page);
         else if (activePage === "contact-duplicate-check") renderContactDuplicateCheck(page);
-        else renderContactAdd(page);
+        else if (activePage === "contact-add") renderContactAdd(page);
+        else if (activePage === "company-search") renderCompanySearch(page);
+        else if (activePage === "company-duplicate-check") renderCompanyDuplicateCheck(page);
+        else renderCompanyAdd(page);
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -428,6 +456,463 @@
         }, 120);
       }
 
+      function createCompanyDraft(candidate = {}) {
+        const name = candidate.name || "";
+        return {
+          name,
+          companyCategoryId: "",
+          registrationNumber: "",
+          holdingCompany: "",
+          companyTypeId: "",
+          description: "",
+          websiteUrl: "",
+          email: "",
+          clientCarePageUrl: "",
+          clientCareStatusId: "",
+          relationshipManager: "",
+          agreementName: name,
+          headOfficeLocationId: "",
+          tenantTypeId: "",
+          tenantSubTypeId: "",
+          investorTypeId: "",
+          isFund: Boolean(candidate.isFund),
+        };
+      }
+
+      function renderCompanySearch(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchCompanies outcome", fixture.responseScenarios, companySearchOutcome, value => {
+            companySearchOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          runCompanySearch(page);
+        });
+        const fields = element("div", undefined, "search-grid");
+        const queryControl = page.controls.find(control => control.id === "company-search-query");
+        appendTextField(fields, queryControl.id, "Company name or search terms", {
+          type: "search",
+          value: companySearchQuery,
+          onInput: value => { companySearchQuery = value; },
+        });
+        const actions = element("div", undefined, "actions");
+        actions.append(button("Filters", "secondary-button", () => {
+          companyFiltersPanelOpen = !companyFiltersPanelOpen;
+          render();
+        }));
+        const submit = element("button", "Search", "primary-button");
+        submit.type = "submit";
+        submit.disabled = companySearchState === "loading";
+        actions.append(submit);
+        form.append(fields, actions);
+        content.append(form);
+
+        const filters = section("Company search filters", "card");
+        filters.hidden = !companyFiltersPanelOpen;
+        const filterGrid = element("div", undefined, "company-filter-grid");
+        appendTextField(filterGrid, "company-address-filter", "Address", {
+          maxLength: 1000,
+          value: companyFilters.address,
+          onInput: value => { companyFilters.address = value; },
+        });
+        appendRuntimeSelect(
+          filterGrid,
+          "company-category-filter",
+          "Company category (runtime enum)",
+          "",
+          null,
+        );
+        appendRuntimeSelect(
+          filterGrid,
+          "company-client-care-filter",
+          "Client-care status (runtime enum)",
+          "",
+          null,
+        );
+        appendTextField(filterGrid, "company-created-from", "Created from", {
+          type: "date",
+          value: companyFilters.createdFrom,
+          onInput: value => { companyFilters.createdFrom = value; },
+        });
+        appendTextField(filterGrid, "company-created-to", "Created to", {
+          type: "date",
+          value: companyFilters.createdTo,
+          onInput: value => { companyFilters.createdTo = value; },
+        });
+        appendTextField(filterGrid, "company-updated-from", "Updated from", {
+          type: "date",
+          value: companyFilters.updatedFrom,
+          onInput: value => { companyFilters.updatedFrom = value; },
+        });
+        appendTextField(filterGrid, "company-updated-to", "Updated to", {
+          type: "date",
+          value: companyFilters.updatedTo,
+          onInput: value => { companyFilters.updatedTo = value; },
+        });
+        appendRuntimeSelect(filterGrid, "company-created-by-users", "Created by user (runtime lookup)", "", null);
+        appendRuntimeSelect(filterGrid, "company-created-by-divisions", "Created by division (runtime lookup)", "", null);
+        appendRuntimeSelect(filterGrid, "company-created-by-departments", "Created by department (runtime lookup)", "", null);
+        appendRuntimeSelect(filterGrid, "company-created-by-businesses", "Created by business (runtime lookup)", "", null);
+        appendCheckbox(filterGrid, "company-include-funds", "Include funds", companyFilters.includeFunds, value => {
+          companyFilters.includeFunds = value;
+          if (value) companyFilters.isHierarchyView = false;
+        });
+        appendCheckbox(filterGrid, "company-include-companies", "Include companies", companyFilters.includeCompanies, value => {
+          companyFilters.includeCompanies = value;
+        });
+        appendTextField(filterGrid, "company-parent", "Hierarchy parent company (runtime lookup)", {
+          value: companyFilters.parentCompany,
+          onInput: value => { companyFilters.parentCompany = value; },
+        });
+        appendRuntimeSelect(filterGrid, "company-validity", "Company validity", companyFilters.validity, value => {
+          companyFilters.validity = value;
+        }, false, { options: [
+          { id: "all", label: "All" },
+          { id: "valid", label: "Valid" },
+          { id: "invalid", label: "Invalid" },
+        ] });
+        appendRuntimeSelect(filterGrid, "company-supplier-utility", "Supplier utility type (runtime enum)", "", null);
+        filters.append(filterGrid);
+        const clear = button("Clear all filters", "secondary-button", () => {
+          companyFilters = { address: "", createdFrom: "", createdTo: "", updatedFrom: "", updatedTo: "", includeFunds: false, includeCompanies: false, parentCompany: "", validity: "all", isHierarchyView: false };
+          render();
+        });
+        filters.append(clear);
+        content.append(filters);
+
+        const results = section("Company search results", "card");
+        if (companySearchState !== "idle") {
+          appendCheckbox(results, "company-hierarchy-view", "Hierarchy view", companyFilters.isHierarchyView, value => {
+            companyFilters.isHierarchyView = value;
+            if (value && companyFilters.includeFunds) companyFilters.includeFunds = false;
+            runCompanySearch(page);
+          });
+        }
+        if (companySearchState === "idle") {
+          results.append(element("p", "Search has not been executed. The API is intentionally disconnected in this proof."));
+        } else if (companySearchState === "loading") {
+          results.append(element("p", "SearchCompanies is in progress (simulated)."));
+        } else if (companySearchState === "empty") {
+          results.append(element("p", "No companies matched these criteria (simulated)."));
+        } else if (companySearchState === "error") {
+          results.append(element("p", "SearchCompanies failed (simulated). Search criteria are preserved.", "error-message"));
+        } else {
+          const match = fixture.syntheticResult;
+          const row = element("div", undefined, "repeatable-item");
+          const summary = element("div", undefined, "field");
+          summary.append(element("strong", match.name));
+          summary.append(element("span", `Category: ${match.companyCategory}`));
+          summary.append(element("span", `Client-care status: ${match.clientCareStatus}`));
+          summary.append(element("span", `Website: ${match.website}`));
+          summary.append(element("span", `Relationship manager: ${match.relationshipManager}`));
+          summary.append(element("span", `Address: ${match.primaryAddress}`));
+          summary.append(element("span", `Markers: ${match.markers.join(", ")}`));
+          row.append(summary);
+          row.append(button("Open synthetic company", "secondary-button", () => {
+            announce("GetCompany is not connected; this row is a synthetic fixture.");
+          }));
+          results.append(row);
+        }
+        results.append(button("Create a company", "secondary-button", () => navigateTo("company-duplicate-check")));
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchCompanies");
+        const statusText = companySearchState === "loading"
+          ? `${operation.operationId}: loading (simulated)`
+          : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+        setStatus(content, statusText, companySearchState === "error" ? "error" : "info");
+      }
+
+      function runCompanySearch(page) {
+        companySearchState = "loading";
+        companyFiltersPanelOpen = false;
+        render();
+        window.setTimeout(() => {
+          companySearchState = companySearchOutcome;
+          if (activePage === page.id) render();
+        }, 120);
+      }
+
+      function renderCompanyDuplicateCheck(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchSelect outcome", fixture.responseScenarios, companyDuplicateOutcome, value => {
+            companyDuplicateOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          companyDuplicateState = "loading";
+          render();
+          window.setTimeout(() => {
+            companyDuplicateState = companyDuplicateOutcome;
+            if (activePage === page.id) render();
+          }, 120);
+        });
+        const fields = element("div", undefined, "company-filter-grid");
+        appendTextField(fields, "duplicate-company-name", "Company name", {
+          required: true,
+          value: companyDuplicateQuery,
+          placeholder: "Company lookup options are supplied at runtime",
+          onInput: value => { companyDuplicateQuery = value; },
+        });
+        appendTextField(fields, "duplicate-company-location", "Location", {
+          maxLength: 400,
+          value: companyDuplicateLocation,
+          onInput: value => { companyDuplicateLocation = value; },
+        });
+        appendTextField(fields, "duplicate-company-locations", "Additional locations", {
+          maxLength: 400,
+          value: companyDuplicateLocations,
+          onInput: value => { companyDuplicateLocations = value; },
+        });
+        form.append(fields);
+        const submit = element("button", "Search for duplicates", "primary-button");
+        submit.type = "submit";
+        submit.disabled = companyDuplicateState === "loading";
+        form.append(submit);
+        content.append(form);
+
+        const results = section("Company duplicate-check results", "card");
+        if (companyDuplicateState === "idle") {
+          results.append(element("p", "Enter a company name and submit to view the configured response scenario."));
+        } else if (companyDuplicateState === "loading") {
+          results.append(element("p", "SearchSelect is in progress (simulated)."));
+        } else if (companyDuplicateState === "error") {
+          results.append(element("p", "SearchSelect failed (simulated). Search criteria are preserved.", "error-message"));
+        } else if (companyDuplicateState === "matches") {
+          const match = fixture.syntheticMatch;
+          const row = element("div", undefined, "repeatable-item");
+          const summary = element("div", undefined, "field");
+          summary.append(element("strong", match.name));
+          summary.append(element("span", `Category: ${match.companyCategory}`));
+          summary.append(element("span", `Client-care status: ${match.clientCareStatus}`));
+          row.append(summary);
+          row.append(button("Open synthetic company", "secondary-button", () => {
+            announce("Company preview is not connected; this row is a synthetic fixture.");
+          }));
+          results.append(row);
+        } else {
+          results.append(element("p", "No potential company matches were found (simulated)."));
+        }
+        if (["matches", "empty"].includes(companyDuplicateState)) {
+          results.append(button("Create new company", "primary-button", () => {
+            navigateTo("company-add", { name: companyDuplicateQuery });
+          }));
+        }
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchSelect");
+        setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`, companyDuplicateState === "error" ? "error" : "info");
+      }
+
+      function renderCompanyAdd(page) {
+        const fixture = page.portabilityFixture;
+        if (companyState === "saved") {
+          const confirmation = section("Prototype create result", "card");
+          confirmation.append(element("p", `${companyDraft.isFund ? "CreateCompany (fund)" : "CreateCompany"} succeeded in the prototype fixture only. No API request was sent and no record was persisted.`));
+          confirmation.append(button("Start another company", "secondary-button", () => navigateTo("company-add")));
+          confirmation.append(button("Return to Company Search", "secondary-button", () => navigateTo("company-search")));
+          content.append(confirmation);
+          return;
+        }
+
+        const fixturePanel = renderFixturePanel("Prototype-only scenarios (no API request)", panel => {
+          renderFixtureSelect(panel, "User context fixture", fixture.userContexts, companyUserContext, value => {
+            companyUserContext = value;
+            render();
+          });
+          renderFixtureSelect(panel, "Form mode fixture", fixture.formModes, companyDraft.isFund ? "fund" : "company", value => {
+            companyDraft.isFund = value === "fund";
+            render();
+          });
+          renderFixtureSelect(panel, "Simulated SearchStrongMatch outcome", fixture.strongMatchScenarios, companyStrongMatchScenario, value => {
+            companyStrongMatchScenario = value;
+          });
+          renderFixtureSelect(panel, "Simulated CreateCompany outcome", fixture.createScenarios, companyCreateScenario, value => {
+            companyCreateScenario = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        if (companyState === "duplicate-resolution") {
+          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
+          duplicate.append(element("p", fixture.syntheticMatch.name));
+          duplicate.append(element("p", `Registration number: ${fixture.syntheticMatch.registrationNumber}`));
+          duplicate.append(element("p", "Review the possible registration match before continuing. This result is synthetic."));
+          duplicate.append(button("Continue with simulated creation", "primary-button", simulateCompanyCreate));
+          duplicate.append(button("Return to editing", "secondary-button", () => {
+            companyState = "editing";
+            render();
+          }));
+          content.append(duplicate);
+        } else if (companyState === "checking-duplicates") {
+          setStatus(content, "SearchStrongMatch is in progress (simulated).");
+        } else if (companyState === "creating") {
+          setStatus(content, "CreateCompany is in progress (simulated).");
+        } else if (companyState === "error") {
+          setStatus(content, companyErrorMessage || "The selected operation failed (simulated). Entered values are preserved.", "error");
+        }
+
+        const form = element("form", undefined, "company-form");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          submitCompanyForm(form);
+        });
+        const identity = section("Company identity", "card");
+        appendTextField(identity, "company-name", "Company name", {
+          required: true,
+          maxLength: 128,
+          value: companyDraft.name,
+          onInput: value => {
+            companyDraft.name = value;
+            companyDraft.agreementName = value;
+          },
+        });
+        appendRuntimeSelect(identity, "company-category", "Company category", companyDraft.companyCategoryId, value => {
+          companyDraft.companyCategoryId = value;
+        }, true, { options: fixture.lookupOptions.companyCategory });
+        identity.append(element("p", "Alternative company information is supported by the source page; this form uses synthetic lookup fixtures.", "muted"));
+        if (companyDraft.isFund) {
+          identity.append(element("p", "Fund mode is supplied by an owning-company route context; this test fixture does not select or persist an owner.", "muted"));
+        }
+        form.append(identity);
+
+        const formGrid = element("div", undefined, "company-form-grid");
+        const basic = section("Basic information", "company-form");
+        appendTextField(basic, "company-registration-number", "Registration number", {
+          value: companyDraft.registrationNumber,
+          onInput: value => { companyDraft.registrationNumber = value; },
+        });
+        if (!companyDraft.isFund) {
+          appendTextField(basic, "company-holding-company", "Holding company (runtime lookup)", {
+            value: companyDraft.holdingCompany,
+            placeholder: "Company lookup options are supplied at runtime",
+            onInput: value => { companyDraft.holdingCompany = value; },
+          });
+        }
+        if (companyUserContext === "system-administrator") {
+          appendRuntimeSelect(basic, "company-type", "Company type", companyDraft.companyTypeId, value => {
+            companyDraft.companyTypeId = value;
+          }, false, { options: fixture.lookupOptions.companyType });
+        }
+        appendTextField(basic, "company-description", "Description", {
+          multiline: true,
+          value: companyDraft.description,
+          onInput: value => { companyDraft.description = value; },
+        });
+        appendTextField(basic, "company-website", "Website", {
+          maxLength: 2500,
+          value: companyDraft.websiteUrl,
+          onInput: value => { companyDraft.websiteUrl = value; },
+        });
+        appendTextField(basic, "company-email", "Email", {
+          type: "email",
+          maxLength: 128,
+          value: companyDraft.email,
+          onInput: value => { companyDraft.email = value; },
+        });
+        appendTextField(basic, "company-client-care-url", "Client-care website", {
+          maxLength: 2500,
+          value: companyDraft.clientCarePageUrl,
+          onInput: value => { companyDraft.clientCarePageUrl = value; },
+        });
+        appendRuntimeSelect(basic, "company-client-care-status", "Client-care status", companyDraft.clientCareStatusId, value => {
+          companyDraft.clientCareStatusId = value;
+        }, false, {
+          options: fixture.lookupOptions.clientCareStatus,
+          disabled: !["system-administrator", "bdu-team-member"].includes(companyUserContext),
+        });
+        appendTextField(basic, "company-relationship-manager", "Relationship manager (runtime user lookup)", {
+          value: companyDraft.relationshipManager,
+          placeholder: "User lookup options are supplied at runtime",
+          onInput: value => { companyDraft.relationshipManager = value; },
+        });
+        appendTextField(basic, "company-agreement-name", "Agreement name", {
+          multiline: true,
+          maxLength: 250,
+          value: companyDraft.agreementName,
+          onInput: value => { companyDraft.agreementName = value; },
+        });
+        formGrid.append(basic);
+
+        const additional = section("Additional information", "company-form");
+        appendRuntimeSelect(additional, "company-head-office-location", "Head-office location", companyDraft.headOfficeLocationId, value => {
+          companyDraft.headOfficeLocationId = value;
+        }, false, { options: fixture.lookupOptions.headOfficeLocation });
+        appendRuntimeSelect(additional, "company-tenant-type", "Tenant type", companyDraft.tenantTypeId, value => {
+          companyDraft.tenantTypeId = value;
+        }, false, { options: fixture.lookupOptions.tenantType });
+        appendRuntimeSelect(additional, "company-tenant-subtype", "Tenant subtype", companyDraft.tenantSubTypeId, value => {
+          companyDraft.tenantSubTypeId = value;
+        }, false, { options: fixture.lookupOptions.tenantSubType });
+        appendRuntimeSelect(additional, "company-investor-type", "Investor type", companyDraft.investorTypeId, value => {
+          companyDraft.investorTypeId = value;
+        }, false, { options: fixture.lookupOptions.investorType });
+        formGrid.append(additional);
+        form.append(formGrid);
+
+        const footer = element("div", undefined, "sticky-actions");
+        footer.append(button("Cancel", "secondary-button", cancelCompany));
+        const save = element("button", "Save", "primary-button");
+        save.type = "submit";
+        save.disabled = ["checking-duplicates", "creating"].includes(companyState);
+        footer.append(save);
+        form.append(footer);
+        content.append(form);
+      }
+
+      function submitCompanyForm(form) {
+        if (!form.reportValidity()) return;
+        companyErrorMessage = "";
+        if (companyDraft.registrationNumber.trim()) {
+          companyState = "checking-duplicates";
+          render();
+          window.setTimeout(() => {
+            if (companyStrongMatchScenario === "error") {
+              companyState = "error";
+              companyErrorMessage = "SearchStrongMatch failed (simulated). Entered values are preserved.";
+            } else if (companyStrongMatchScenario === "match") {
+              companyState = "duplicate-resolution";
+            } else {
+              simulateCompanyCreate();
+              return;
+            }
+            render();
+          }, 120);
+          return;
+        }
+        simulateCompanyCreate();
+      }
+
+      function simulateCompanyCreate() {
+        companyState = "creating";
+        render();
+        window.setTimeout(() => {
+          companyState = companyCreateScenario === "success" ? "saved" : "error";
+          companyErrorMessage = companyState === "error"
+            ? "CreateCompany failed (simulated). Entered values are preserved."
+            : "";
+          render();
+        }, 120);
+      }
+
+      function cancelCompany() {
+        companyDraft = createCompanyDraft();
+        companyState = "editing";
+        companyErrorMessage = "";
+        activePage = "dashboard";
+        editing = false;
+        render();
+      }
+
       function createContactDraft(candidate = {}) {
         const blankPhone = () => ({ number: "", description: "", primary: false });
         return {
@@ -529,6 +1014,11 @@
         const placeholder = element("option", "Options supplied at runtime (not loaded)");
         placeholder.value = "";
         select.append(placeholder);
+        (settings.options || []).forEach(optionData => {
+          const option = element("option", optionData.label);
+          option.value = optionData.id;
+          select.append(option);
+        });
         select.value = value || "";
         if (onChange) select.addEventListener("change", () => onChange(select.value));
         wrapper.append(select);
@@ -1080,6 +1570,12 @@
           contactErrorMessage = "";
         }
         if (pageId === "contact-duplicate-check") duplicateState = "idle";
+        if (pageId === "company-add") {
+          companyDraft = createCompanyDraft(candidate || {});
+          companyState = "editing";
+          companyErrorMessage = "";
+        }
+        if (pageId === "company-duplicate-check") companyDuplicateState = "idle";
         activePage = pageId;
         editing = false;
         render();

@@ -5,83 +5,122 @@ and [company duplicate check/create](Screenshots/Screenshot_Companies_Create.jpe
 
 ## Routes and entry points
 
-- `/company` — search.
+- `/company` — company search.
 - `/company/check` — duplicate check before creation.
-- Company add/edit — create or update.
-- Company view — summary and related records.
+- `/company/add` — create a company or, when opened with an owning-company
+  context, a fund.
+- Company edit and view routes — update and inspect a company and its related
+  records.
 
 The company menu exposes Search and Create. Company records are also opened
 from contact, property, activity, requirement, ownership, and tenancy flows.
 
-## Search page
+## Company search
 
-### Filters
+The search toolbar accepts a company-name/general query and opens the filter
+panel. Source-backed filters are:
 
-- company name and general search;
-- category;
-- client-care status;
-- company type;
-- funds versus companies;
-- company hierarchy.
+- address, up to 1000 characters;
+- company category and client-care status;
+- created/updated dates and created-by user, division, department, or business;
+- include funds and/or companies;
+- parent-company hierarchy;
+- company validity (all, valid, or invalid);
+- supplier utility type.
 
-### Results
+Hierarchy view defaults to enabled when no stored value exists. Including funds
+turns hierarchy view off; selecting a parent company turns it on. The visible
+filter count excludes the hierarchy-view flag. Filter choices, user lists,
+businesses, departments, saved grid configuration, paging, sorting, and result
+columns are runtime/configuration data.
 
-The result table can display client, holding, KF-verified, child, and fund
-markers. Empty results show a no-items state and search refinement actions.
+The result table is configurable and can display company name, logo, category,
+client-care status, website, relationship manager, primary address, alternative
+names, and client/holding/KF-verified/child/fund markers. Empty results show
+no-items guidance; errors must preserve the query and filters.
 
-## Add/edit page
+Operation: `SearchCompanies`, `POST /companies/search`.
 
-### Sections
+## Duplicate check
 
-- alternative company information;
-- basic information;
-- holding company;
-- relationship manager;
-- negotiators;
-- CDD validity where applicable;
-- additional information;
-- sticky Cancel and Save footer.
+`/company/check` uses the shared search-and-select control in
+`CompanyDuplicateCheck` mode. Company name is required; location and multiple
+locations are optional. Contact-name, phone, and email controls are hidden.
+The query returns company results through `SearchSelect`, `POST
+/contacts/searchselect`.
 
-Create and edit use the same domain structure, with title and mode-specific
-controls. Duplicate checking precedes creation.
+Matches are displayed for review. After a search completes, Create new company
+passes the searched company name to `/company/add`; the add page also initializes
+agreement name from it. This route does not create or persist a company.
 
-## View page
+## Company add
 
-### Summary and profile
+The form begins with an alternative-information notice and the two required
+fields:
 
-- company summary;
-- owning/holding company;
-- funds and children;
-- negotiators and CDD validity;
-- basic and additional information;
-- invoice addresses;
-- portal information;
-- notes and activity/history.
+- company name, maximum 128 characters;
+- company category, with runtime enum options.
 
-### Related lists
+Basic information includes registration number, holding company (not shown for
+funds), company type, description, website, email, client-care website,
+client-care status, relationship manager, and agreement name. Additional
+information includes head-office country, tenant type/subtype, and investor
+type. Lookup options are supplied at runtime.
 
-- contacts;
-- activities;
-- requirements;
-- instructions;
-- pitches;
-- ownerships and tenancies;
-- interests;
-- property-management suppliers.
+Company type is hidden unless the current user has the
+`SystemAdministrator` role. Client-care status remains visible but is disabled
+unless the current user has the `SystemAdministrator` or `BDUTeamMember` role.
+The source has no other required company-add fields. Changing the company name
+also changes agreement name.
 
-Related lists expose filters, clear-all actions, item counts, empty states, and
-domain-specific tables. Company activities include title, type, status,
-price/rent, negotiator, date, and company columns. Company contacts include
-name, company, branch, job title, phone, email, negotiator, portal, and
-address information.
+An `owningId` query parameter initializes fund mode and owning company; the
+title changes to Create Fund and the holding-company section is hidden. Website
+and client-care URLs are formatted with a protocol before submission.
+
+When registration number is present, the form calls `SearchStrongMatch`
+(`POST /companies/strongmatch`). A match prompts for confirmation before
+creation; no match proceeds directly. An empty registration number skips the
+strong-match request. Create uses `CreateCompany` (`POST /companies`); success
+navigates to the new company record. Cancel returns to the dashboard. The
+contract-driven prototype simulates these outcomes locally and does not issue
+requests or persist data.
+
+## Edit and view
+
+Create and edit share the company domain model, but edit has additional
+relationship, negotiator, CDD, validity, and management controls not present on
+the create form.
+
+The view page includes company summary; owning/holding company; funds and
+children; negotiators and CDD validity; basic and additional information;
+invoice addresses; portal information; notes and activity/history.
+
+Related lists include contacts, activities, requirements, instructions,
+pitches, ownerships and tenancies, interests, and property-management
+suppliers. Lists expose filters, clear-all actions, item counts, empty states,
+and domain-specific tables.
 
 ## Validation and navigation
 
+- Company name and category are required; company name is limited to 128
+  characters.
+- Registration-number strong-match precedes create when registration number is
+  non-empty.
 - Company add/edit routes use dirty-navigation protection.
 - Company search and view routes use query/parameter-sensitive route reuse.
 - Company relationship changes can open confirmation or validation panels.
 
 ## Source evidence
 
-`src/app/company/`, especially `search/`, `company-add/`,
-`company-edit/`, `company-view/`, and the related list components.
+- `src/app/company/search/company-search.component.html`, `.ts`, and
+  `company-search.schema.ts`
+- `src/app/company/search/company-search-result-table/`
+- `src/app/company/company-duplicate-check/company-duplicate-check.component.ts`
+- `src/app/common/components/search-select-contact/search-select-contact.component.html`,
+  `.ts`, and `search-select-criteria-configurator.ts`
+- `src/app/company/company-add/company-add.component.html`, `.ts`, and
+  `company-add.config.ts`
+- `src/app/company/common/company-add-edit.schema.ts`
+- `src/app/common/models/business/company/company-base-model.ts`
+- Sanitized OpenAPI operations `SearchCompanies`, `SearchSelect`,
+  `SearchStrongMatch`, and `CreateCompany`
