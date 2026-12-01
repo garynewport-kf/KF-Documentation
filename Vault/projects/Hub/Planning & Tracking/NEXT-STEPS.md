@@ -26,7 +26,7 @@ flowchart LR
 | Checkpoint | Status | What remains |
 |---|---|---|
 | Current-state source documentation | Substantially complete | Selected additional handler and error-path coverage remains optional follow-up. |
-| GUI source-derived contract, P0-P3 | Substantially complete | Dashboard P2 coverage, a framework-neutral regeneration contract, and product/accessibility review remain open; P4 comparison follows a replacement prototype. |
+| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla portability specimen are recorded. Contact duplicate-check and add flows are source-derived, and the rebuilt local UI flow has been exercised. Exact API request/status verification remains pending; browser checks still report intermittent SignalR transport failures and an unidentified 500. Product/browser/accessibility approval remains open; P4 comparison follows an approved replacement prototype. |
 | Production configuration and transports | Partial | Confirm production hosting, naming and operational transport policies. |
 | Business and technical validation | Not started | Obtain SME review and approval of documented behaviour. |
 | Operations handoff | Not started | Confirm ownership, monitoring, security, service levels and recovery. |
@@ -101,37 +101,58 @@ the GUI parity specification.
 
 ### 6. Framework-agnostic GUI regeneration contract — high priority
 
-**Status:** Not started; existing GUI documentation is a source-derived
-baseline, not yet a complete generation contract
+**Status:** Source-derived v1 draft and browser-validated non-Angular portability
+specimen delivered; product approval and browser/accessibility decisions remain pending
 
 - Define a versioned, machine-readable UI specification independent of
   Angular, Bootstrap, and any target rendering framework. Cover routes, page
   regions, controls, fields, conditions, permissions, actions, validation,
-  state transitions, API operations, localization, and UI states.
+  state transitions, API operations, localization, and UI states. **Draft
+  delivered:** [`ui-contract.v1.json`](../GUI/specification/ui-contract.v1.json)
+  and its [JSON Schema](../GUI/specification/ui-contract.schema.json); the
+  contract is explicitly not approved.
 - Reconcile the page coverage matrix and complete remaining P2 gaps, including
   the dashboard and documented role, service-line, and runtime-configured
-  variants. Distinguish verified source behavior from decisions requiring
-  product approval.
+  variants. **Dashboard P2 is expanded** in
+  [dashboard.md](../GUI/pages/dashboard.md); unresolved product decisions
+  remain marked.
 - Specify runtime inputs as data dependencies: lookups, enums, defaults,
-  translations, feature configuration, and sample/reference data. Document
-  which are loaded from APIs and which are configuration.
+  translations, feature configuration, and user preferences. **Documented**
+  in [runtime-dependencies.md](../GUI/runtime-dependencies.md), including
+  which values are API/configuration supplied.
 - Complete framework-neutral API request/response, paging, validation, and
   error contracts, using an OpenAPI contract or an equivalent portable schema.
+  **Local-development OpenAPI v1 snapshot recorded** in
+  [`openapi.v1.json`](../GUI/specification/openapi.v1.json); it is not a
+  production contract.
+- Represent contact duplicate-check and add behavior, including the
+  `SearchSelect` → `SearchStrongMatch` → `CreateContact` operation sequence.
+  **Source-derived route contracts added; the rebuilt local UI now renders
+  duplicate-check no-match/create and the contact-add form.** Exact API
+  request/status verification remains pending; no contact was saved.
 - Replace framework-specific layout vocabulary with concrete design tokens
   and assets: colors, typography, spacing, control dimensions, breakpoints,
-  responsive rules, and visual states.
+  responsive rules, and visual states. **Source/live-derived token inventory
+  recorded** in [p3-visual-contract.md](../GUI/p3-visual-contract.md).
 - Record approved browser, accessibility, keyboard, screen-reader, contrast,
   and touch-target requirements; leave unresolved decisions explicitly marked.
+  **Pending product/accessibility owner decisions**, not inferred from source.
 - Validate portability by asking an implementer to build representative
   screens in a non-Angular framework using only the documented contract. Record
-  any assumptions or missing inputs and update the contract.
+  any assumptions or missing inputs and update the contract. **A vanilla
+  HTML/CSS/JavaScript proof now consumes the v1 contract for Dashboard and
+  Contact Search; schema structure and browser interactions are validated**;
+  the proof does not yet exercise Contact Create;
+  see [portability proof](../GUI/non-angular-portability-proof.md).
 - After a replacement prototype exists, complete P4 visual and interaction
   comparisons across representative routes, roles, data states, and viewports.
-  Record evidence in the verification register.
+  Record evidence in the verification register. **Blocked until an approved
+  replacement prototype exists**; the portability proof is not that prototype.
 
-**Deliverable:** An approved, versioned framework-neutral GUI specification,
-its runtime/API dependencies and design tokens, plus an independent
-non-Angular implementation check. Track P4 comparison evidence separately.
+**Deliverable:** A versioned source-derived framework-neutral GUI specification
+(approval pending), its runtime/API dependencies and design tokens, plus an
+independent non-Angular implementation check. Track product approval and P4
+comparison evidence separately.
 
 ### Stage 1 exit gate
 

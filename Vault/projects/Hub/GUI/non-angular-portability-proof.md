@@ -7,8 +7,10 @@ The versioned contract is consumed by a standalone
 Bootstrap, Angular Material, generated client, authentication, or backend
 dependency. It demonstrates Dashboard plus the Contact Search, Duplicate Check,
 and Create Contact routes, along with Company Search, duplicate check, and
-create. Contact and Company response/lookup scenarios are synthetic fixtures;
-the proof is not a replacement GUI and does not persist data.
+create. The Properties menu includes Search and Create navigation entries;
+those property workflows are not interactive in this prototype. Contact and
+Company response/lookup scenarios are synthetic fixtures; the proof is not a
+replacement GUI and does not persist data.
 
 The proof reads the versioned JSON instance at runtime. It demonstrates the
 documented shell, responsive columns, source design tokens, dashboard
@@ -21,13 +23,15 @@ success/error. The Company flow demonstrates search filters and hierarchy
 markers, name-based duplicate-check match/empty/error outcomes, create-form
 required fields and role/fund variants, registration-number strong-match
 resolution, and simulated create success/error. Every Contact and Company
-operation is disconnected; dashboard save is disabled.
+operation is disconnected; Property operations are simulated locally as well.
+Dashboard save remains disabled.
 
 ## Validation
 
-- The inline prototype script and both contract JSON files parse; all 28 route
-  references resolve. The sanitized OpenAPI snapshot parses with 856 paths and
-  953 operations; all 14 referenced operation IDs resolve.
+- The inline prototype script and both contract JSON files parse; route
+  catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
+  parses with 856 paths and 953 operations; all 14 referenced operation IDs
+  resolve.
 - Browser checks exercised all Dashboard contexts, the task-list toggle, widget
   add/remove/cancel, Contact Search data/empty/error results, duplicate-search
   validation and match/empty/error results, candidate prepopulation, Middle
@@ -38,8 +42,14 @@ operation is disconnected; dashboard save is disabled.
   validation and match/empty/error, name prepopulation, required category,
   role- and fund-dependent fields, registration strong-match confirmation,
   simulated create success/error, and cancel. No `/api` request or JavaScript
-  page error was observed. At a 390px viewport, Contact and Company forms fit
-  without horizontal overflow.
+  page error was observed. At a 390px viewport, Contact, Company, and Property
+  forms fit without horizontal overflow. The Properties menu expands to working
+  synthetic Search, pre-create duplicate-check, and Create screens. Search
+  supports fixture-driven data/empty/error results, asset/area filters,
+  list/map-preview views, paging, and query prepopulation. The address check
+  supports match/empty/error outcomes; property creation covers required
+  fields, development-dependent requirements, duplicate resolution, and
+  simulated success/error with preserved values.
 
 ## Assumptions recorded
 
@@ -61,6 +71,10 @@ operation is disconnected; dashboard save is disabled.
   create/strong-match outcomes are explicit synthetic fixtures. Company and
   fund behavior is shown as a test-only mode selector; the product selects
   fund mode through the owning-company route context.
+- Property search, address-match results, divisions, property types, country
+  options, and create outcomes are explicit synthetic fixtures. The compact
+  form demonstrates representative conditional behavior, not every property
+  type's complete runtime-defined schema.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -75,7 +89,10 @@ operation is disconnected; dashboard save is disabled.
 - The API snapshot is local-development evidence and must be compared with the
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
-  proof implements Dashboard, Contact, and the Company create flow.
+  proof implements Dashboard, Contact, Company, and representative Property
+  Search and Create flows. Property lookups, map/geocoding, full conditional
+  property schemas, and API responses remain runtime dependencies and are
+  represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local
   connection failures were observed. See
   [runtime dependencies](./runtime-dependencies.md).

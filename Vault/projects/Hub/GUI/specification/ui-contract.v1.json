@@ -17,6 +17,9 @@
     { "id": "company-duplicate-check", "path": "/company/check", "access": "authenticated", "contractRef": "../pages/company.md#duplicate-check", "coverage": "source-derived" },
     { "id": "company-add", "path": "/company/add", "access": "authenticated", "contractRef": "../pages/company.md#company-add", "coverage": "source-derived" },
     { "id": "property", "path": "/property", "access": "authenticated", "contractRef": "../pages/property.md", "coverage": "source-derived" },
+    { "id": "property-search", "path": "/property/search", "access": "authenticated", "contractRef": "../pages/property.md#search-page", "coverage": "source-derived" },
+    { "id": "property-check", "path": "/property/check", "access": "authenticated", "contractRef": "../pages/property.md#routes-and-entry-points", "coverage": "source-derived" },
+    { "id": "property-add", "path": "/property/add", "access": "authenticated", "contractRef": "../pages/property.md#addedit-page", "coverage": "source-derived" },
     { "id": "activity", "path": "/activity", "access": "authenticated", "contractRef": "../pages/activity.md", "coverage": "source-derived" },
     { "id": "development", "path": "/development", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "building", "path": "/building", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
@@ -37,6 +40,36 @@
     { "id": "preferences", "path": "/preferences", "access": "authenticated", "contractRef": "../pages/quick-create-preferences-outcomes.md", "coverage": "source-derived" },
     { "id": "not-found", "path": "/notFound", "access": "route-outcome", "contractRef": "../navigation-and-access.md", "coverage": "source-derived" },
     { "id": "no-access", "path": "/noAccess", "access": "route-outcome", "contractRef": "../navigation-and-access.md", "coverage": "source-derived" }
+  ],
+  "navigation": [
+    { "id": "dashboard", "kind": "page", "label": "Dashboard", "pageId": "dashboard" },
+    {
+      "id": "contacts",
+      "kind": "group",
+      "label": "Contacts",
+      "items": [
+        { "id": "contact-search", "label": "Search", "pageId": "contact-search" },
+        { "id": "contact-create", "label": "Create", "pageId": "contact-duplicate-check" }
+      ]
+    },
+    {
+      "id": "companies",
+      "kind": "group",
+      "label": "Companies",
+      "items": [
+        { "id": "company-search", "label": "Search", "pageId": "company-search" },
+        { "id": "company-create", "label": "Create", "pageId": "company-duplicate-check" }
+      ]
+    },
+    {
+      "id": "properties",
+      "kind": "group",
+      "label": "Properties",
+      "items": [
+        { "id": "property-search", "label": "Search", "pageId": "property-search" },
+        { "id": "property-create", "label": "Create", "pageId": "property-check" }
+      ]
+    }
   ],
   "pageContracts": [
     {
@@ -601,6 +634,253 @@
         { "kind": "source", "source": "KnightFrank.hub/src/app/company/common/company-add-edit.schema.ts and company-add/company-add.config.ts" },
         { "kind": "source", "source": "KnightFrank.hub/src/app/common/models/business/company/company-base-model.ts" }
       ]
+    },
+    {
+      "id": "property-search",
+      "route": "/property/search",
+      "contractRef": "../pages/property.md#search-page",
+      "regions": [
+        { "id": "property-search-toolbar", "role": "search", "summary": "Required text query with a maximum length of 400 characters and a quick area-scope selector." },
+        { "id": "property-search-filters", "role": "complementary", "summary": "Advanced asset-type filters for buildings, developments, estates, portfolios, properties, and unknown types." },
+        { "id": "property-search-results", "role": "region", "summary": "Result count, list/map views, pageable synthetic results, widen-search action, and create-property entry." }
+      ],
+      "controls": [
+        { "id": "property-search-query", "kind": "search", "labelKey": "PROPERTY.SEARCH.QUERY_PLACEHOLDER", "required": true, "maxLength": 400, "autocomplete": "off" },
+        { "id": "property-area-scope", "kind": "enum-select", "label": "Area scope", "optionsFrom": "PropertyAreasSearch enum and current-user map shapes" },
+        { "id": "property-asset-types", "kind": "checkbox-list", "labelKey": "PROPERTY.SEARCH.TYPE", "optionsFrom": "AssetType and PropertyType enums" },
+        { "id": "widen-property-search", "kind": "button", "labelKey": "COMMON.WIDEN_SEARCH", "visibleWhen": "A search completed and wide search is not active" },
+        { "id": "property-results-view", "kind": "tabs", "options": ["List", "Map"] },
+        { "id": "property-results-pager", "kind": "pagination", "optionsFrom": "Search result page and size" }
+      ],
+      "actions": [
+        { "id": "search-properties", "operationId": "SearchProperties", "trigger": "Submit a non-empty query or change the search scope, asset types, wide-search mode, or page." },
+        { "id": "create-property-from-search", "trigger": "After a successful search, navigate to /property/check and prepopulate the address lookup with the search query." },
+        { "id": "preview-property-result", "trigger": "Open the applicable asset preview; this prototype reports that preview data is not connected." }
+      ],
+      "conditions": [
+        { "id": "property-search-area-scope", "rule": "Department and Region scopes use current-user map shapes; All applies no shape filter." },
+        { "id": "property-search-default-types", "rule": "An empty asset-type selection searches the default asset types; Unknown-type inclusion changes excluded asset types." },
+        { "id": "property-search-runtime-data", "rule": "Asset-type labels, area shapes, saved search settings, and result definitions are runtime dependencies." }
+      ],
+      "operations": [
+        { "operationId": "SearchProperties", "method": "POST", "path": "/properties/search", "requestSchema": "KnightFrank.Antares.Search.Asset.Queries.AssetsPageableQuery", "requestPagingFields": ["page", "size"], "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Asset.QueryResults.AssetResult]" }
+      ],
+      "transitions": [
+        { "from": "idle", "event": "Submit valid query", "to": "loading" },
+        { "from": "loading", "event": "Successful response with rows", "to": "data" },
+        { "from": "loading", "event": "Successful response with no rows", "to": "empty" },
+        { "from": "loading", "event": "Request failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "No property query has been submitted." },
+        { "id": "loading", "meaning": "SearchProperties is pending; conflicting search actions are disabled." },
+        { "id": "data", "meaning": "Synthetic results render in list or map-preview mode with paging." },
+        { "id": "empty", "meaning": "No assets match; preserve the query and filters and allow a new-property flow." },
+        { "id": "error", "meaning": "Show the simulated search failure and preserve the query and filters." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "data", "label": "Synthetic results" },
+          { "id": "empty", "label": "No results" },
+          { "id": "error", "label": "Search error" }
+        ],
+        "areaOptions": [
+          { "id": "all", "label": "All areas" },
+          { "id": "department", "label": "My department (synthetic scope)" },
+          { "id": "region", "label": "My region (synthetic scope)" }
+        ],
+        "assetTypes": [
+          { "id": "Property", "label": "Property" },
+          { "id": "Building", "label": "Building" },
+          { "id": "Development", "label": "Development" },
+          { "id": "Estate", "label": "Estate" },
+          { "id": "Portfolio", "label": "Portfolio" },
+          { "id": "Unknown", "label": "Unknown type" }
+        ],
+        "pageSize": 2,
+        "syntheticResults": [
+          { "id": "synthetic-property-01", "assetType": "Property", "assetName": "Example House", "uniqueReferenceCode": "SYN-P-001", "address": "1 Example Street, Sampletown", "propertyType": "Residential property", "ownership": "Example Owner Ltd", "area": "department" },
+          { "id": "synthetic-property-02", "assetType": "Building", "assetName": "Example House Building", "uniqueReferenceCode": "SYN-B-002", "address": "2 Example Street, Sampletown", "propertyType": "Residential building", "ownership": "Example Owner Ltd", "area": "department" },
+          { "id": "synthetic-property-03", "assetType": "Development", "assetName": "Example Development", "uniqueReferenceCode": "SYN-D-003", "address": "3 Example Road, Sampletown", "propertyType": "Development", "ownership": "Example Developments Ltd", "area": "region" },
+          { "id": "synthetic-property-04", "assetType": "Estate", "assetName": "Example Estate", "uniqueReferenceCode": "SYN-E-004", "address": "4 Example Lane, Sampletown", "propertyType": "Residential estate", "ownership": "Example Estate Owner Ltd", "area": "region" },
+          { "id": "synthetic-property-05", "assetType": "Portfolio", "assetName": "Example Portfolio", "uniqueReferenceCode": "SYN-PORT-005", "address": "Multiple locations", "propertyType": "Portfolio", "ownership": "Example Portfolio Owner", "area": "region" }
+        ]
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-search/property-search.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-search/property-search-filter.ts" }
+      ]
+    },
+    {
+      "id": "property-check",
+      "route": "/property/check",
+      "contractRef": "../pages/property.md#routes-and-entry-points",
+      "regions": [
+        { "id": "property-check-address", "role": "search", "summary": "Address lookup and editable address fields used to search existing assets before creation." },
+        { "id": "property-check-results", "role": "region", "summary": "Duplicate matches with reference, address, property type, and ownership; create-new action after a completed check." }
+      ],
+      "controls": [
+        { "id": "property-address-lookup", "kind": "address-search", "labelKey": "COMMON.SEARCH.ADDRESS_LOOKUP", "optionsFrom": "External address lookup", "prepopulateFrom": "/property/search address query" },
+        { "id": "property-address-line1", "kind": "text", "label": "Address line 1", "required": "address form validation" },
+        { "id": "property-address-city", "kind": "text", "label": "City or town" },
+        { "id": "property-address-country", "kind": "enum-select", "label": "Country", "optionsFrom": "Country lookup" },
+        { "id": "check-property-duplicates", "kind": "submit", "labelKey": "COMMON.SEARCH.SEARCH_BUTTON" },
+        { "id": "create-new-property", "kind": "button", "labelKey": "PROPERTY.SEARCHANDSELECT.CREATE_NEW_PROPERTY", "visibleWhen": "A duplicate search completed successfully" }
+      ],
+      "actions": [
+        { "id": "check-property-duplicates", "operationId": "SearchProperties", "trigger": "Submit a valid address to search existing assets." },
+        { "id": "continue-property-create", "trigger": "After a successful duplicate check, navigate to /property/add and prepopulate the address." }
+      ],
+      "conditions": [
+        { "id": "property-check-address-validation", "rule": "The production address editor applies shared country- and runtime-dependent validation; the prototype uses a clearly marked synthetic address validation fixture." },
+        { "id": "property-check-create-availability", "rule": "Only successful match or no-match responses expose Create new property; search errors preserve the address and do not offer continuation." }
+      ],
+      "operations": [
+        { "operationId": "SearchProperties", "method": "POST", "path": "/properties/search", "requestSchema": "KnightFrank.Antares.Search.Asset.Queries.AssetsPageableQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Asset.QueryResults.AssetResult]" }
+      ],
+      "transitions": [
+        { "from": "editing", "event": "Submit valid address", "to": "loading" },
+        { "from": "loading", "event": "Matches returned", "to": "matches" },
+        { "from": "loading", "event": "No matches returned", "to": "empty" },
+        { "from": "loading", "event": "Request failure", "to": "error" },
+        { "from": "matches or empty", "event": "Create new property", "to": "property-add" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Address details are being entered; no search has been submitted." },
+        { "id": "loading", "meaning": "Address duplicate check is pending." },
+        { "id": "matches", "meaning": "Synthetic potentially matching assets are shown for review." },
+        { "id": "empty", "meaning": "No synthetic matches were found; creation may continue." },
+        { "id": "error", "meaning": "Show the simulated search failure and preserve the entered address." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "matches", "label": "Potential matches" },
+          { "id": "empty", "label": "No matches" },
+          { "id": "error", "label": "Search error" }
+        ],
+        "countryOptions": [
+          { "id": "synthetic-uk", "label": "United Kingdom (synthetic option)" },
+          { "id": "synthetic-us", "label": "United States (synthetic option)" }
+        ],
+        "syntheticMatches": [
+          { "id": "synthetic-match-property", "assetType": "Property", "assetName": "Example House", "uniqueReferenceCode": "SYN-P-001", "address": "1 Example Street, Sampletown", "propertyType": "Residential property", "ownership": "Example Owner Ltd" },
+          { "id": "synthetic-match-building", "assetType": "Building", "assetName": "Example House Building", "uniqueReferenceCode": "SYN-B-002", "address": "2 Example Street, Sampletown", "propertyType": "Residential building", "ownership": "Example Owner Ltd" }
+        ],
+        "validationFixtures": {
+          "requiredAddressFields": ["addressLine1", "country"]
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-check/property-check.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-check/property-check.schema.ts and property-check.config.ts" }
+      ]
+    },
+    {
+      "id": "property-add",
+      "route": "/property/add",
+      "contractRef": "../pages/property.md#addedit-page",
+      "regions": [
+        { "id": "property-form-header", "role": "region", "summary": "Property type, division, and conditional agency type." },
+        { "id": "property-form-location", "role": "region", "summary": "Address lookup, editable address, alternative address, address verification, and map/location context." },
+        { "id": "property-form-details", "role": "region", "summary": "Property management, type-dependent characteristics and attributes, commercial area information, relationships, and development responsibilities." },
+        { "id": "property-form-actions", "role": "toolbar", "summary": "Sticky Cancel and Save actions with validation and duplicate resolution." }
+      ],
+      "controls": [
+        { "id": "property-division", "kind": "enum-select", "label": "Division", "required": true, "optionsFrom": "Current user and division configuration" },
+        { "id": "property-type", "kind": "property-type-select", "labelKey": "PROPERTY.ADD.TYPE", "required": true, "optionsFrom": "GetPropertyTypes and user context" },
+        { "id": "property-agency-type", "kind": "enum-select", "labelKey": "DEVELOPMENT.AGENCY", "requiredWhen": "Development property type", "options": ["Sole", "Joint", "Multiple"] },
+        { "id": "property-address", "kind": "address-editor", "requiredWhen": "Shared address and country validation" },
+        { "id": "property-management", "kind": "management-editor" },
+        { "id": "property-characteristics", "kind": "dynamic-attributes", "optionsFrom": "Property type, country, division, and runtime configuration" },
+        { "id": "property-relationships", "kind": "relationship-selectors", "optionsFrom": "Development, building, estate, company/contact, user, and department lookups" },
+        { "id": "save-property", "kind": "submit", "labelKey": "COMMON.SAVE" },
+        { "id": "cancel-property", "kind": "button", "labelKey": "COMMON.CANCEL" }
+      ],
+      "actions": [
+        { "id": "validate-property", "trigger": "Submit the form; apply required property type, shared address, dynamic section, and area validation." },
+        { "id": "check-property-duplicate-before-save", "operationId": "SearchProperties", "trigger": "After client validation, search for same-address property matches before create." },
+        { "id": "create-property", "operationId": "CreateProperty", "trigger": "Continue after duplicate resolution and submit the property create command." },
+        { "id": "cancel-property", "trigger": "Return to the pre-create check with the entered property values preserved." }
+      ],
+      "conditions": [
+        { "id": "property-type-config", "rule": "Property type and runtime configuration determine which attributes, relationships, area controls, and sections exist." },
+        { "id": "property-development-required-fields", "rule": "Development requires agency type, manager, and offices; joint or multiple agency also requires agents." },
+        { "id": "property-commercial-sections", "rule": "Commercial context can expose area/floor breakdown, accreditation, and ESG sections." },
+        { "id": "property-address-validation", "rule": "Production address, country, and property validations are shared and runtime-dependent; prototype required address fields are synthetic fixtures." }
+      ],
+      "operations": [
+        { "operationId": "SearchProperties", "method": "POST", "path": "/properties/search", "requestSchema": "KnightFrank.Antares.Search.Asset.Queries.AssetsPageableQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.PageableResult[KnightFrank.Antares.Search.Asset.QueryResults.AssetResult]", "purpose": "Recheck same-address property duplicates before create." },
+        { "operationId": "CreateProperty", "method": "POST", "path": "/properties", "requestSchema": "KnightFrank.Antares.Domain.Property.Commands.CreatePropertyCommand", "responseSchema": "string" }
+      ],
+      "transitions": [
+        { "from": "editing", "event": "Submit valid form", "to": "checking-duplicates" },
+        { "from": "checking-duplicates", "event": "No duplicate or user confirms duplicate", "to": "creating" },
+        { "from": "checking-duplicates", "event": "Possible duplicate requires review", "to": "duplicate-resolution" },
+        { "from": "checking-duplicates", "event": "Search failure", "to": "error" },
+        { "from": "creating", "event": "Create succeeds", "to": "saved" },
+        { "from": "creating", "event": "Create fails", "to": "error" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Property values are being entered; no persistence has occurred." },
+        { "id": "checking-duplicates", "meaning": "A synthetic same-address property search is in progress." },
+        { "id": "duplicate-resolution", "meaning": "A possible duplicate is shown; the user can proceed or return to editing." },
+        { "id": "creating", "meaning": "CreateProperty is pending; prevent duplicate submission." },
+        { "id": "saved", "meaning": "Synthetic create succeeded; no property was persisted." },
+        { "id": "error", "meaning": "Show the simulated operation failure and preserve form values." }
+      ],
+      "portabilityFixture": {
+        "divisions": [
+          { "id": "residential", "label": "Residential (synthetic context)" },
+          { "id": "commercial", "label": "Commercial (synthetic context)" }
+        ],
+        "propertyTypes": [
+          { "id": "residential-property", "label": "Residential property", "division": "residential", "kind": "property" },
+          { "id": "commercial-property", "label": "Commercial property", "division": "commercial", "kind": "property" },
+          { "id": "residential-building", "label": "Residential building", "division": "residential", "kind": "building" },
+          { "id": "commercial-building", "label": "Commercial building", "division": "commercial", "kind": "building" },
+          { "id": "development", "label": "Development", "division": "residential", "kind": "development" },
+          { "id": "residential-estate", "label": "Residential estate", "division": "residential", "kind": "estate" },
+          { "id": "commercial-estate", "label": "Commercial estate", "division": "commercial", "kind": "estate" },
+          { "id": "unknown", "label": "Unknown property type", "division": "residential", "kind": "unknown" }
+        ],
+        "agencyTypes": [
+          { "id": "sole", "label": "Sole" },
+          { "id": "joint", "label": "Joint" },
+          { "id": "multiple", "label": "Multiple" }
+        ],
+        "countryOptions": [
+          { "id": "synthetic-uk", "label": "United Kingdom (synthetic option)" },
+          { "id": "synthetic-us", "label": "United States (synthetic option)" }
+        ],
+        "duplicateScenarios": [
+          { "id": "none", "label": "No duplicate" },
+          { "id": "match", "label": "Potential duplicate" },
+          { "id": "error", "label": "Duplicate-check error" }
+        ],
+        "createScenarios": [
+          { "id": "success", "label": "Create succeeds" },
+          { "id": "error", "label": "Create error" }
+        ],
+        "syntheticDuplicate": {
+          "assetType": "Property",
+          "assetName": "Example House",
+          "uniqueReferenceCode": "SYN-P-001",
+          "address": "1 Example Street, Sampletown",
+          "propertyType": "Residential property",
+          "ownership": "Example Owner Ltd"
+        },
+        "validationFixtures": {
+          "requiredFields": ["propertyTypeId", "divisionId", "addressLine1", "country"],
+          "requiredDevelopmentFields": ["manager", "offices"],
+          "requiredAgentWhenAgencyType": ["joint", "multiple"]
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-check/property-check.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-add-edit/property-add-edit.component.html and .ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-add-edit/property-add-edit.config.ts and property-add-edit.schema.ts" },
+        { "kind": "source", "source": "KnightFrank.hub/src/app/common/models/commands/property/create-or-update-property-command.ts" }
+      ]
     }
   ],
   "runtimeDependencies": [
@@ -612,6 +892,7 @@
     { "id": "dashboard-layout", "kind": "user-configuration", "source": "GetDashboard and CreateOrUpdateDashboard", "consumers": ["widget order", "layout structure", "widget options"], "fallback": "Reset to a compatible default when missing or incompatible; only explicit save persists edits." },
     { "id": "enums-and-lookups", "kind": "runtime-data", "source": "Enum/resource APIs and page-specific edit/search configuration operations", "consumers": ["select options", "field visibility", "defaults", "validation rules"] },
     { "id": "company-lookups-and-role-context", "kind": "runtime-data", "source": "CompanyCategory, CompanyType, ClientCareStatus, InvestorType, Country, tenant-type lookups, and CurrentUserProvider roles", "consumers": ["company search filters", "company add fields and visibility", "fund/company context"], "fallback": "Do not replace unavailable options or role context with assumed product values." },
+    { "id": "property-lookups-and-address-services", "kind": "runtime-data", "source": "GetPropertyTypes, GetPropertyAttributes, Country lookup, current-user division context, and address/map services", "consumers": ["property type and division selectors", "dynamic characteristics and relationships", "address validation", "map and geocoding behavior"], "fallback": "Prototype options are explicitly synthetic; production values and validation must come from runtime configuration." },
     { "id": "contact-phone-normalization", "kind": "runtime-data", "source": "CountryService.get() initializes FormatTelephoneService", "consumers": ["country dialling codes used to normalize contact phone duplicate keys"] },
     { "id": "contact-email-domain-synonyms", "kind": "configuration", "source": "emailDomainsSynonyms app setting via GeneralConfigProvider.getEmailDomainsSynonyms()", "consumers": ["canonical email domains used for contact email duplicate detection"] },
     { "id": "dashboard-data", "kind": "business-data", "source": "Operations under /widgets in openapi.v1.json", "consumers": ["counters", "drill-down rows", "calendar", "notifications"], "fallback": "Independent loading, empty, warning and error states per widget." },
@@ -728,7 +1009,7 @@
   "portabilityProof": {
     "status": "validated",
     "implementation": "../prototype/index.html",
-    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution", "Company search", "Company duplicate check", "Company add and registration-number strong-match resolution"],
+    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution", "Company search", "Company duplicate check", "Company add and registration-number strong-match resolution", "Property search, filters, list/map preview, and paging", "Property address duplicate check", "Property add, conditional development fields, duplicate resolution, and simulated create outcomes"],
     "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Contact and Company API responses and lookup values use explicit synthetic fixtures.", "All interactions are local, illustrative, and non-persistent."]
   },
   "p4": {

@@ -17,9 +17,11 @@ layout, field, validation, interaction, and feedback behavior.
 | P3 | Layout dimensions, spacing, responsive behavior, styling, and feedback match |
 | P4 | Rendered output is verified against the existing GUI at representative viewport/data states |
 
-The current vault is at P0-P1 for most areas and P2 for selected core
-workflows. The new page specifications are intended to move the project toward
-P2-P3 before any replacement implementation is generated.
+The route inventory and source-derived page specifications cover the current
+GUI baseline. A versioned, framework-neutral contract now indexes those
+documents and defines machine-readable dashboard and contact-search
+representatives. Source-derived coverage is not product approval; runtime
+values and unresolved behavior decisions remain explicit dependencies.
 
 ## Canonical page specification
 
@@ -68,3 +70,21 @@ A replacement framework can be generated once the page documents contain:
 The replacement should not reproduce Angular module boundaries, generated
 client class names, or RxJS implementation details unless they are needed for
 compatibility.
+
+## Versioned contract
+
+The contract instance is
+[`specification/ui-contract.v1.json`](./specification/ui-contract.v1.json),
+validated against
+[`specification/ui-contract.schema.json`](./specification/ui-contract.schema.json).
+It includes a route catalog, representative page contracts, runtime
+dependencies, conditions, API operation references, localization keys, UI
+states, design tokens, assets, and explicit approval/P4 status. The API
+operation and schema baseline is the local-development
+[OpenAPI v1 snapshot](./specification/openapi.v1.json); it is not a production
+contract.
+
+The schema and instance are framework-neutral. The small
+[vanilla HTML portability proof](./prototype/index.html) is a contract consumer,
+not a replacement product or a P4 target. Product, browser, and accessibility
+approvals remain pending.

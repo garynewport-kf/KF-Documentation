@@ -8,6 +8,7 @@
     "contractStatus",
     "source",
     "routeCatalog",
+    "navigation",
     "pageContracts",
     "runtimeDependencies",
     "localization",
@@ -46,6 +47,31 @@
           "access": { "type": "string" },
           "contractRef": { "type": "string" },
           "coverage": { "type": "string" }
+        }
+      }
+    },
+    "navigation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "label"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["page", "group"] },
+          "label": { "type": "string" },
+          "pageId": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "pageId"],
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "pageId": { "type": "string" }
+              }
+            }
+          }
         }
       }
     },

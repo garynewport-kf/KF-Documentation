@@ -1,7 +1,7 @@
 # Hub project planning and tracking
 
 **Status:** Stage 1 in progress; stages 2 and 3 proposed, not started
-**Last updated:** 2026-11-24
+**Last updated:** 2026-12-01
 
 This directory contains the project plan and current documentation status.
 Historical checkpoint summaries are retained for traceability but are not the
@@ -31,7 +31,7 @@ and appropriate approval. Details and outstanding tasks are in
 | API workflows | Complete for source review | Six end-to-end workflows are documented. |
 | Process flows | Substantially complete | 12 Mermaid process-flow diagrams are documented. |
 | Business rules | Substantially complete | 41 integration-rule scenarios plus 33 state-machine scenarios are documented. |
-| Angular GUI analysis | P0-P3 complete | Routes, page contracts, field/validation schemas, visual/layout contract, responsive rules, feedback states, and supplied screenshot evidence are documented; replacement implementation and P4 comparison remain open. |
+| Angular GUI analysis | Source-derived v1 contract draft; portability proof validated | Routes, page contracts, Dashboard P2 variants, runtime/API dependencies, design tokens, and a browser-validated non-Angular proof are recorded; product/accessibility approval and P4 comparison remain open. |
 | Queue/topic configuration | Partial | Dev/local names are in repository configuration; production naming and transport policies remain unverified. |
 | SME review | Not started | Business and technical validation is still required. |
 | Operations handoff | Not started | Production monitoring, retry, security, SLA, and runbook information is still required. |
@@ -52,6 +52,9 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 - Completed the framework-neutral GUI parity specification through P3: route coverage,
   page contracts, validation schemas, visual/layout contract, responsive rules,
   feedback states, and screenshot evidence.
+- Added the draft v1 machine-readable UI contract and schema, sanitized local
+  OpenAPI snapshot, runtime dependency inventory, concrete token/asset
+  catalogue, expanded Dashboard variants, and a vanilla portability proof.
 - Recorded local/development queue, topic, and subscription values from checked-in configuration.
 - Enabled MkDocs strikeout rendering with `pymdownx.tilde`.
 
@@ -63,14 +66,15 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 | High | Confirm retry, visibility timeout, dead-letter, poison-message, and idempotency policies | DevOps / Operations | Operational transport rules |
 | High | Review core entities, workflows, state transitions, and business rules | Hub SME / Product | Corrections and approval |
 | High | Document monitoring, alerting, security, ownership, SLAs, deployment, rollback, and incident response | Operations / Security / DevOps | Operations handoff |
-| Medium | Review GUI parity specification and replacement behavior with product | Front-end SME / Product | Corrections, approval, and browser/accessibility decisions |
+| Medium | Review the v1 GUI contract and source-derived behavior with product; decide browser/accessibility requirements | Front-end SME / Product / Accessibility | Corrections, approval, and browser/accessibility decisions |
 | Medium | Add activity and requirement handler-level transition rules | Engineering / Product | Additional source-derived rules |
 | Medium | Add property contact-change, user reassignment, and search projection flows | Engineering | Mermaid process flows |
 | Medium | Add top-handler error, retry, and reconciliation flows | Engineering / Operations | Error-path diagrams and rules |
 | Medium | Document remaining document visibility, scheduling, retry, and idempotency rules | Engineering / Product | Additional Gherkin scenarios |
 
-Replacement GUI implementation and P4 verification are tracked under
-stage 3 in [NEXT-STEPS.md](./NEXT-STEPS.md), if a replacement is approved.
+The vanilla portability proof is not a replacement GUI. Replacement GUI
+implementation and P4 verification remain gated under stage 3 in
+[NEXT-STEPS.md](./NEXT-STEPS.md), if a replacement is approved.
 
 ## Open validation questions
 

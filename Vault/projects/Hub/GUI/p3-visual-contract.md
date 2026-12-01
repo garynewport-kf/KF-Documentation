@@ -14,7 +14,7 @@ exist; that comparison is P4.
 | Toolbar | Above page content; z-index `1000`; contains mark, environment, title, browser notice, notifications, help, user/database context, and profile |
 | Menu stacking | Navigation z-index `200` |
 | Content | Flex column using the remaining viewport width; page body owns its scroll region |
-| Page padding | `p-4` convention for page and section content |
+| Page padding | `24px` page and section inset (the source `p-4` utility at the 16px root size) |
 | Forms | Bordered rounded cards, pale backgrounds, compact persistent labels, grouped sections |
 | Actions | Sticky page footer where save/cancel must remain available |
 | Tables | Full available width; intrinsic width may exceed the viewport; horizontal overflow is preserved |
@@ -87,8 +87,51 @@ extra-small breakpoints. Page templates use Bootstrap-style `row`,
 - keep modal, side-panel, map, gallery, and upload surfaces usable;
 - preserve focus and keyboard order when columns collapse.
 
-The exact breakpoint values remain implementation tokens to be copied from the
-source stylesheet; they are not product decisions to be invented.
+The source breakpoint values are `xs: 0px`, `sm: 600px`, `md: 960px`,
+`lg: 1280px`, and `xl: 1920px`. These are source behavior, not an approved
+future browser-support policy.
+
+## Concrete design tokens and assets
+
+Values below are measured from the live local UI or sourced from the shared
+theme. They replace framework class names in a cross-framework
+implementation; source references remain for auditability.
+
+| Token | Value | Evidence |
+|---|---|---|
+| Primary | `#bf0032` | Live computed `--kf-primary` |
+| Primary darker / lighter | `#c2002d` / `#f74b62` | `_colors.scss` |
+| Accent darker | `#29313d` | `_colors.scss` |
+| Dashboard header | `#3a4556` | `_colors.scss` and live computed style |
+| Card surface | `#ffffff` | `_colors.scss` |
+| Body text | `rgba(0, 0, 0, 0.87)` | `_colors.scss` and live computed style |
+| Outline variant | `#c8c6c6` | Live computed style |
+| Typography family | `Roboto, sans-serif` | Live computed body style |
+| Body type | `12px / 20px / 400` | Live computed body style and theme |
+| Heading 6 | `20px / 32px / 500` | `_material-theme.scss` |
+| Subtitle 1 | `13px / 16px / 500` | `_material-theme.scss` |
+| Caption | `11px / 14px / 400` | `_material-theme.scss` |
+| Page inset | `24px` | Source `p-4` utility at a 16px root size |
+| Navigation widths | `240px` expanded; `68px` collapsed | Shell source and existing shell evidence |
+| Toolbar height | `64px` | Material theme variable |
+| Icon button state layer | `40px` | Material theme variable |
+| Chip height | `32px` | Material theme variable |
+| Dashboard dialogs | `600px` Add widget; `900px` layout editor | Dashboard component source |
+| Breakpoints | `0px`, `600px`, `960px`, `1280px`, `1920px` | `_bootstrap-grid.scss` |
+
+Entity and widget-specific accents are listed in
+[`specification/ui-contract.v1.json`](./specification/ui-contract.v1.json).
+Reusable image assets include `src/assets/images/hub-logo.svg`,
+`hub-brand-mark.svg`, `kf-logo-icon.svg`, and the `ico-menu-*.svg` family.
+Font Awesome icons and the Material icon/control theme are source dependencies;
+a replacement must map them to equivalent assets/controls without requiring
+Angular Material.
+
+The source-responsive rules are to collapse columns in document order, retain
+wide tables through horizontal overflow, preserve focus order, and keep
+primary form actions reachable. Page-specific dimensions not exposed as
+shared tokens remain identified by their source page contract rather than
+being guessed.
 
 ## Evidence coverage
 
@@ -126,4 +169,13 @@ P4 activities, not missing P3 contract data:
 
 The contract is derived from the supplied captures, `layout-and-sizing.md`,
 `shared-ui-and-feedback.md`, shared and feature `.html`/`.scss` files, and the
-page contracts in `pages/`.
+page contracts in `pages/`. The versioned token instance is
+[`specification/ui-contract.v1.json`](./specification/ui-contract.v1.json).
+
+## Accessibility decision boundary
+
+No whole-application accessibility standard, browser matrix, keyboard/focus
+acceptance criteria, screen-reader behavior, contrast target, or touch-target
+minimum is approved by the available source evidence. Existing labels and ARIA
+usage are evidence of implementation, not proof of conformance. Record the
+target and test evidence before describing accessibility as complete.

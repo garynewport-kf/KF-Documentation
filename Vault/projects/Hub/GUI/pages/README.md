@@ -11,7 +11,7 @@ Angular module.
 | [Route inventory](./route-inventory.md) | Application routes, page families, and source entry points |
 | [Core form specifications](./core-form-specifications.md) | First source-derived field and section pass for Contact, Property, Activity, Requirement, and Tenancy forms |
 | [Dashboard](./dashboard.md) | Dashboard widgets, drill-downs, calendar, tasks, and notifications |
-| [Contact](./contact.md) | Contact search, duplicate check, edit, view, and relationships |
+| [Contact](./contact.md) | Contact search, duplicate check, create, edit, view, and relationships |
 | [Property](./property.md) | Property search, add/edit, hierarchy, attributes, and view |
 | [Activity](./activity.md) | Activity search, context-sensitive forms, state changes, and view |
 | [Requirement](./requirement.md) | Requirement search, form, matching, and progression |
@@ -31,7 +31,7 @@ Angular module.
 
 | Area | P0 route | P1 structure | P2 field/validation | P3 sizing/visual | P4 rendered comparison |
 |---|---:|---:|---:|---:|---:|
-| Dashboard | Yes | Yes | Partial | Yes* | Pending |
+| Dashboard | Yes | Yes | Yes* | Yes* | Pending |
 | Contact | Yes | Yes | Yes* | Yes* | Pending |
 | Company | Yes | Yes | Yes* | Yes* | Pending |
 | Property/assets | Yes | Yes | Yes* | Yes* | Pending |
@@ -52,6 +52,11 @@ contract. It does not mean that the source feature is absent.
 `Yes*` means the source-derived P2 contract is complete and runtime-provided
 values are explicitly represented as configuration/API dependencies. It does
 not claim that those runtime values are hard-coded into the vault.
+
+Dashboard P2 now includes the source-derived role/service-line rules, layout
+editing behavior, runtime option dependencies, and the live authenticated
+widget-editor observation in [dashboard.md](./dashboard.md). Product approval,
+accessibility/browser decisions, and P4 comparison remain pending.
 
 For P3, `Yes*` means the shared visual contract and the applicable
 page-family layout contract are complete, with supplied screenshot references

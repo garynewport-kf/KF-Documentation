@@ -16,6 +16,19 @@ The dashboard is a widget-based work surface rather than a single form. It
 contains configurable tiles, counters, lists, calendar content, and drill-down
 views. Widgets can navigate to the corresponding domain search or detail page.
 
+The live local dashboard showed a shell toolbar, a KPI section, a task-list
+switch, currency control, refresh/edit actions, and independently rendered
+widget columns. The widget editor exposes Add widget, Reset to default, Cancel
+changes, and Save changes. Each widget can expose options and removal controls.
+The editor was inspected without saving; Cancel changes restored the normal
+dashboard.
+
+The Add widget dialog in the inspected authenticated session listed
+Notifications, Callbacks, Activities, ConneXions, Pitches, Requirements,
+Contacts, Calendar, Instructions, Admin - Activities, Marketing, Web Enquiry,
+and Fire Safety. This is live evidence for that session, not a universal
+allow-list; role and service-line rules determine availability.
+
 ## Widget families evidenced in source
 
 - activities;
@@ -46,14 +59,47 @@ views. Widgets can navigate to the corresponding domain search or detail page.
 - Open notifications from the top-bar bell.
 - Receive notification-state updates through the notification integration.
 
+## P2 fields, controls, and variants
+
+| Control or region | Type / behavior | Visibility or data dependency |
+|---|---|---|
+| KPI visibility | Switch controlling the KPI report region | Non-commercial dashboard users in Residential or Commercial divisions; visibility expiry is stored in browser local storage. |
+| Task-list mode | Switch between widgets and task list | Non-commercial users in ResidentialSales, ResidentialLettings, or Other service lines. The current-user default-task-list preference selects the initial mode. |
+| Currency | Shared toggle | Values are supplied by the currency control/runtime context; the live local view showed GBP. |
+| Market and sector | Select controls plus reset command | Visible for Capital Markets and Commercial Agency dashboard contexts; options/defaults come from market-and-sector data. |
+| Commercial Agency service line | Select control | CommercialAgencyUser role and CommercialAgency service line only; options are localized enum values. |
+| Widget layout | Rows/columns, ordering, widget options | Loaded per user. Save persists; Cancel discards. An incompatible stored layout is replaced with a compatible default. |
+| Widget eligibility | Role/service-line/department rules | A widget is available only when its required role, allowed service line, and optional department permit it. Fire Safety verification users use a dedicated widget branch. |
+| Client callback widget | Conditional widget | Hidden unless the user belongs to Client Services. |
+| Calendar | Day view with previous, today, and next commands | Its event data and loading state are independent of other widgets. |
+| Team/My selectors | Radio controls on applicable widgets | Scope depends on widget and current-user permissions. |
+
+Commercial dashboard status requires both a role and a matching service line:
+`CapitalMarketsUser` with `CapitalMarkets`, or `CommercialAgencyUser` with
+`CommercialAgency`. The market/sector header is shown for either context; the
+service-line selector is specific to Commercial Agency. Non-commercial KPI,
+task-list, and widget behavior is not inferred from that commercial rule.
+
+The complete machine-readable route/page contract, conditions, operation
+references, runtime dependencies, and tokens are in
+[`specification/ui-contract.v1.json`](../specification/ui-contract.v1.json).
+Its schema is
+[`specification/ui-contract.schema.json`](../specification/ui-contract.schema.json).
+
 ## Loading and refresh
 
 Widget data is loaded independently. A replacement must support individual
 busy, empty, error, and refresh states rather than blocking the whole dashboard
 on one widget.
 
+During the live review, the Dashboard and Contact Search rendered after reload
+without captured REST failures. Browser events did show intermittent
+notification SignalR connection failures; real-time delivery is therefore not
+verified. See [runtime dependencies](../runtime-dependencies.md).
+
 ## Source evidence
 
 `src/app/dashboard/view/dashboard-view.component.*`,
 `src/app/dashboard/widgets/`, `src/app/dashboard/drill-downs/`, and
-`src/app/dashboard/widgets/widgets-helper.service.ts`.
+`src/app/dashboard/widgets/widgets-helper.service.ts`. Live evidence was
+collected from `http://localhost:4200/dashboard`; no layout changes were saved.

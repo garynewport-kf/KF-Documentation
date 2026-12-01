@@ -42,6 +42,8 @@
       .rail nav { display: grid; gap: 8px; }
       .rail button { padding: 10px 12px; border: 0; border-radius: 4px; background: transparent; color: white; text-align: left; }
       .rail button[aria-current="page"] { background: var(--primary); }
+      .nav-group { display: grid; gap: 4px; }
+      .nav-group-items { display: grid; gap: 4px; margin-left: 10px; padding-left: 8px; border-left: 1px solid rgba(255,255,255,.4); }
       .workspace { min-width: 0; }
       .topbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px var(--inset); background: white; border-bottom: 1px solid var(--outline); }
       .environment { color: #555; }
@@ -79,6 +81,8 @@
       .company-form { display: grid; gap: 12px; }
       .company-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
       .company-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .property-form-grid, .property-results-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .property-map-preview { min-height: 120px; padding: 16px; border: 1px dashed #777; background: #f1f3f5; }
       .field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
       .repeatable-list { display: grid; gap: 10px; margin: 12px 0; }
       .repeatable-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 10px; border: 1px solid var(--outline); background: white; }
@@ -110,7 +114,7 @@
         .brand { margin: 0 0 8px; font-size: 16px; }
         .rail nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .topbar, main { padding: 12px; }
-        .grid, .search-grid, .contact-grid, .company-form-grid, .company-filter-grid, .filters { grid-template-columns: 1fr; }
+        .grid, .search-grid, .contact-grid, .company-form-grid, .company-filter-grid, .property-form-grid, .property-results-grid, .filters { grid-template-columns: 1fr; }
       }
     </style>
   </head>
@@ -118,15 +122,7 @@
     <div id="app" class="shell">
       <aside class="rail">
         <strong class="brand">Hub</strong>
-        <nav aria-label="Proof navigation">
-          <button type="button" data-page="dashboard" aria-current="page">Dashboard</button>
-          <button type="button" data-page="contact-search">Contact Search</button>
-          <button type="button" data-page="contact-duplicate-check" aria-current="false">Duplicate check</button>
-          <button type="button" data-page="contact-add" aria-current="false">Create contact</button>
-          <button type="button" data-page="company-search" aria-current="false">Company Search</button>
-          <button type="button" data-page="company-duplicate-check" aria-current="false">Company duplicate check</button>
-          <button type="button" data-page="company-add" aria-current="false">Create company</button>
-        </nav>
+        <nav id="proof-navigation" aria-label="Proof navigation"></nav>
       </aside>
       <div class="workspace">
         <header class="topbar">
@@ -140,9 +136,10 @@
     </div>
     <script>
       const content = document.querySelector("#content");
-      const navButtons = [...document.querySelectorAll("[data-page]")];
+      let navButtons = [];
       let contract;
       let activePage = "dashboard";
+      let activeMenuGroupId = null;
       let draftWidgets = [];
       let savedWidgets = [];
       let editing = false;
@@ -178,6 +175,22 @@
       let companyStrongMatchScenario = "none";
       let companyCreateScenario = "success";
       let companyUserContext = "standard";
+      let propertySearchState = "idle";
+      let propertySearchOutcome = "data";
+      let propertySearchQuery = "";
+      let propertyAreaScope = "all";
+      let propertyAssetTypes = [];
+      let propertyResultsView = "list";
+      let propertyResultsPage = 0;
+      let propertyWideSearch = false;
+      let propertyCheckState = "idle";
+      let propertyCheckOutcome = "matches";
+      let propertyCheckAddress = { addressLine1: "", city: "", country: "" };
+      let propertyDraft = createPropertyDraft();
+      let propertyState = "editing";
+      let propertyDuplicateScenario = "match";
+      let propertyCreateScenario = "success";
+      let propertyErrorMessage = "";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -210,6 +223,57 @@
         return node;
       }
 
+      function createNavigationButton(item, groupId) {
+        const node = button(item.label, "");
+        node.dataset.page = item.pageId;
+        if (groupId) node.dataset.menuGroup = groupId;
+        node.setAttribute("aria-current", "false");
+        return node;
+      }
+
+      function updateNavigation() {
+        navButtons.forEach(node => node.setAttribute("aria-current", node.dataset.page === activePage ? "page" : "false"));
+        document.querySelectorAll(".nav-group").forEach(group => {
+          const expanded = group.dataset.menuGroup === activeMenuGroupId;
+          group.querySelector(".nav-group-items").hidden = !expanded;
+          group.querySelector("button[aria-expanded]").setAttribute("aria-expanded", String(expanded));
+        });
+      }
+
+      function renderNavigation(items) {
+        const navigation = document.querySelector("#proof-navigation");
+        navigation.replaceChildren();
+        items.forEach(item => {
+          if (item.kind === "page") {
+            navigation.append(createNavigationButton(item));
+            return;
+          }
+
+          const group = element("div", undefined, "nav-group");
+          group.dataset.menuGroup = item.id;
+          const submenu = element("div", undefined, "nav-group-items");
+          submenu.id = `menu-${item.id}`;
+          submenu.setAttribute("role", "group");
+          submenu.setAttribute("aria-label", item.label);
+          submenu.hidden = true;
+          const groupButton = button(item.label, "", () => {
+            const expanded = groupButton.getAttribute("aria-expanded") === "true";
+            activeMenuGroupId = expanded ? null : item.id;
+            updateNavigation();
+          });
+          groupButton.setAttribute("aria-expanded", "false");
+          groupButton.setAttribute("aria-controls", submenu.id);
+          item.items.forEach(child => submenu.append(createNavigationButton(child, item.id)));
+          group.append(groupButton, submenu);
+          navigation.append(group);
+        });
+        navButtons = [...navigation.querySelectorAll("[data-page]")];
+        navButtons.forEach(node => node.addEventListener("click", () => {
+          activeMenuGroupId = node.dataset.menuGroup || null;
+          navigateTo(node.dataset.page);
+        }));
+      }
+
       function render() {
         content.replaceChildren();
         const page = contract.pageContracts.find(item => item.id === activePage);
@@ -221,9 +285,12 @@
           "company-search": "Company search",
           "company-duplicate-check": "Company duplicate check",
           "company-add": companyDraft.isFund ? "Create fund" : "Create company",
+          "property-search": "Property search",
+          "property-check": "Property pre-create checks",
+          "property-add": "Create property",
         };
         const title = titles[activePage];
-        navButtons.forEach(node => node.setAttribute("aria-current", node.dataset.page === activePage ? "page" : "false"));
+        updateNavigation();
         content.append(element("div", "Demonstration only: no authenticated API calls, personal data, or persistent changes.", "notice"));
 
         const heading = element("div", undefined, "page-header");
@@ -238,7 +305,10 @@
         else if (activePage === "contact-add") renderContactAdd(page);
         else if (activePage === "company-search") renderCompanySearch(page);
         else if (activePage === "company-duplicate-check") renderCompanyDuplicateCheck(page);
-        else renderCompanyAdd(page);
+        else if (activePage === "company-add") renderCompanyAdd(page);
+        else if (activePage === "property-search") renderPropertySearch(page);
+        else if (activePage === "property-check") renderPropertyCheck(page);
+        else if (activePage === "property-add") renderPropertyAdd(page);
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -625,6 +695,465 @@
           ? `${operation.operationId}: loading (simulated)`
           : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
         setStatus(content, statusText, companySearchState === "error" ? "error" : "info");
+      }
+
+      function renderPropertySearch(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchProperties outcome", fixture.responseScenarios, propertySearchOutcome, value => {
+            propertySearchOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          propertyResultsPage = 0;
+          propertySearchState = "loading";
+          render();
+          window.setTimeout(() => {
+            propertySearchState = propertySearchOutcome;
+            if (activePage === page.id) render();
+          }, 120);
+        });
+        const fields = element("div", undefined, "search-grid");
+        appendTextField(fields, "property-search-query", "Property, asset, address or reference", {
+          type: "search",
+          required: true,
+          maxLength: 400,
+          value: propertySearchQuery,
+          onInput: value => { propertySearchQuery = value; },
+        });
+        const area = element("label", undefined, "field");
+        area.append(element("span", "Area scope"));
+        const areaSelect = element("select");
+        areaSelect.setAttribute("aria-label", "Area scope");
+        fixture.areaOptions.forEach(item => {
+          const option = element("option", item.label);
+          option.value = item.id;
+          areaSelect.append(option);
+        });
+        areaSelect.value = propertyAreaScope;
+        areaSelect.addEventListener("change", () => { propertyAreaScope = areaSelect.value; });
+        area.append(areaSelect);
+        fields.append(area);
+        form.append(fields);
+        const typeFilters = section("Asset types", "filters");
+        fixture.assetTypes.forEach(item => {
+          const label = element("label");
+          const checkbox = element("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = propertyAssetTypes.includes(item.id);
+          checkbox.addEventListener("change", () => {
+            propertyAssetTypes = checkbox.checked
+              ? [...propertyAssetTypes, item.id]
+              : propertyAssetTypes.filter(type => type !== item.id);
+            render();
+          });
+          label.append(checkbox, document.createTextNode(item.label));
+          typeFilters.append(label);
+        });
+        form.append(typeFilters);
+        const actions = element("div", undefined, "actions");
+        const submit = element("button", "Search properties", "primary-button");
+        submit.type = "submit";
+        submit.disabled = propertySearchState === "loading";
+        actions.append(submit);
+        if (propertySearchState === "data") {
+          actions.append(button(propertyWideSearch ? "Use standard search" : "Widen search", "secondary-button", () => {
+            propertyWideSearch = !propertyWideSearch;
+            runPropertySearch(page);
+          }));
+        }
+        form.append(actions);
+        content.append(form);
+
+        const results = section("Property search results", "card");
+        if (propertySearchState === "idle") {
+          results.append(element("p", "Enter a query and submit to view the selected synthetic response."));
+        } else if (propertySearchState === "loading") {
+          results.append(element("p", "SearchProperties is in progress (simulated)."));
+        } else if (propertySearchState === "error") {
+          results.append(element("p", "SearchProperties failed (simulated). Query and filters are preserved.", "error-message"));
+        } else if (propertySearchState === "empty") {
+          results.append(element("p", "No properties matched these criteria (simulated)."));
+        } else {
+          const defaultTypes = propertyWideSearch
+            ? fixture.assetTypes.map(item => item.id)
+            : ["Property", "Building", "Development", "Estate"];
+          let matches = fixture.syntheticResults.filter(item =>
+            (propertyAssetTypes.length ? propertyAssetTypes.includes(item.assetType) : defaultTypes.includes(item.assetType)) &&
+            (propertyAreaScope === "all" || item.area === propertyAreaScope)
+          );
+          const query = propertySearchQuery.trim().toLowerCase();
+          if (query) {
+            matches = matches.filter(item =>
+              [item.assetName, item.uniqueReferenceCode, item.address, item.propertyType, item.ownership]
+                .some(value => value.toLowerCase().includes(query))
+            );
+          }
+          const pageSize = fixture.pageSize;
+          const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+          const pageRows = matches.slice(propertyResultsPage * pageSize, (propertyResultsPage + 1) * pageSize);
+          results.append(element("p", `${matches.length} synthetic result${matches.length === 1 ? "" : "s"}${propertyWideSearch ? " (wide search)" : ""}.`));
+          const viewTabs = element("div", undefined, "tabs");
+          ["list", "map"].forEach(view => {
+            const tab = button(view === "list" ? "List view" : "Map preview", "secondary-button", () => {
+              propertyResultsView = view;
+              render();
+            });
+            tab.setAttribute("aria-selected", String(propertyResultsView === view));
+            viewTabs.append(tab);
+          });
+          results.append(viewTabs);
+          if (!pageRows.length) {
+            results.append(element("p", "The synthetic data fixture contains no rows matching this query and filter combination."));
+          } else if (propertyResultsView === "map") {
+            results.append(element("p", "Map preview only; production map tiles and geocoding are runtime dependencies.", "muted"));
+            const map = element("div", undefined, "property-map-preview");
+            map.setAttribute("aria-label", "Synthetic property map preview");
+            const pins = element("div", undefined, "property-results-grid");
+            pageRows.forEach((item, index) => pins.append(element("p", `Map marker ${index + 1}: ${item.assetName} — ${item.address}`)));
+            map.append(pins);
+            results.append(map);
+          } else {
+            const rows = element("div", undefined, "repeatable-list");
+            pageRows.forEach(item => {
+              const row = element("article", undefined, "repeatable-item");
+              const summary = element("div", undefined, "field");
+              summary.append(element("strong", item.assetName));
+              summary.append(element("span", `${item.assetType} · ${item.propertyType}`));
+              summary.append(element("span", `Reference: ${item.uniqueReferenceCode}`));
+              summary.append(element("span", `Address: ${item.address}`));
+              summary.append(element("span", `Ownership: ${item.ownership}`));
+              row.append(summary);
+              row.append(button("Open synthetic preview", "secondary-button", () => {
+                announce("Property preview is not connected; this row is synthetic.");
+              }));
+              rows.append(row);
+            });
+            results.append(rows);
+          }
+          const pager = element("div", undefined, "actions");
+          const previous = button("Previous", "secondary-button", () => {
+            propertyResultsPage = Math.max(0, propertyResultsPage - 1);
+            render();
+          });
+          previous.disabled = propertyResultsPage === 0;
+          const next = button("Next", "secondary-button", () => {
+            propertyResultsPage = Math.min(pageCount - 1, propertyResultsPage + 1);
+            render();
+          });
+          next.disabled = propertyResultsPage >= pageCount - 1;
+          pager.append(previous, element("span", `Page ${propertyResultsPage + 1} of ${pageCount}`), next);
+          results.append(pager);
+          results.append(button("Create new property", "primary-button", () => {
+            navigateTo("property-check", { addressLine1: propertySearchQuery });
+          }));
+        }
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchProperties");
+        const statusText = propertySearchState === "loading"
+          ? `${operation.operationId}: loading (simulated)`
+          : propertySearchState === "error"
+            ? `${operation.operationId} failed (simulated; not executed)`
+            : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+        setStatus(content, statusText, propertySearchState === "error" ? "error" : "info");
+      }
+
+      function runPropertySearch(page) {
+        propertySearchState = "loading";
+        render();
+        window.setTimeout(() => {
+          propertySearchState = propertySearchOutcome;
+          if (activePage === page.id) render();
+        }, 120);
+      }
+
+      function renderPropertyCheck(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated address duplicate-check outcome", fixture.responseScenarios, propertyCheckOutcome, value => {
+            propertyCheckOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          propertyCheckState = "loading";
+          render();
+          window.setTimeout(() => {
+            propertyCheckState = propertyCheckOutcome;
+            if (activePage === page.id) render();
+          }, 120);
+        });
+        const fields = element("div", undefined, "property-form-grid");
+        appendTextField(fields, "property-check-address-line1", "Address line 1", {
+          required: true,
+          maxLength: 300,
+          value: propertyCheckAddress.addressLine1,
+          onInput: value => { propertyCheckAddress.addressLine1 = value; },
+        });
+        appendTextField(fields, "property-check-city", "City or town", {
+          value: propertyCheckAddress.city,
+          onInput: value => { propertyCheckAddress.city = value; },
+        });
+        appendRuntimeSelect(fields, "property-check-country", "Country (synthetic lookup)", propertyCheckAddress.country, value => {
+          propertyCheckAddress.country = value;
+        }, true, { options: fixture.countryOptions });
+        form.append(fields);
+        const submit = element("button", "Check for existing properties", "primary-button");
+        submit.type = "submit";
+        submit.disabled = propertyCheckState === "loading";
+        form.append(submit);
+        content.append(form);
+
+        const results = section("Potential duplicate properties", "card");
+        if (propertyCheckState === "idle") {
+          results.append(element("p", "Enter an address and check for potential existing assets before creating a property."));
+        } else if (propertyCheckState === "loading") {
+          results.append(element("p", "SearchProperties is in progress (simulated)."));
+        } else if (propertyCheckState === "error") {
+          results.append(element("p", "SearchProperties failed (simulated). Address details are preserved; creation cannot continue until the check succeeds.", "error-message"));
+        } else if (propertyCheckState === "empty") {
+          results.append(element("p", "No matching synthetic properties were found."));
+          results.append(button("Create new property", "primary-button", () => navigateTo("property-add", propertyCheckAddress)));
+        } else {
+          fixture.syntheticMatches.forEach(match => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", match.assetName));
+            summary.append(element("span", `${match.assetType} · ${match.propertyType}`));
+            summary.append(element("span", `Reference: ${match.uniqueReferenceCode}`));
+            summary.append(element("span", `Address: ${match.address}`));
+            summary.append(element("span", `Ownership: ${match.ownership}`));
+            row.append(summary);
+            results.append(row);
+          });
+          results.append(element("p", "Review the possible matches. Continuing creates a new synthetic property and does not change these records.", "muted"));
+          results.append(button("Create new property", "primary-button", () => navigateTo("property-add", propertyCheckAddress)));
+        }
+        content.append(results);
+        const operation = page.operations.find(item => item.operationId === "SearchProperties");
+        const statusText = propertyCheckState === "loading"
+          ? `${operation.operationId}: loading (simulated)`
+          : propertyCheckState === "error"
+            ? `${operation.operationId} failed (simulated; not executed)`
+            : `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`;
+        setStatus(content, statusText, propertyCheckState === "error" ? "error" : "info");
+      }
+
+      function createPropertyDraft(candidate = {}) {
+        return {
+          propertyTypeId: "",
+          divisionId: "",
+          agencyTypeId: "",
+          addressLine1: candidate.addressLine1 || "",
+          city: candidate.city || "",
+          country: candidate.country || "",
+          manager: "",
+          offices: "",
+          agents: "",
+          propertyName: "",
+          bedrooms: "",
+          commercialArea: "",
+          importantInformation: "",
+        };
+      }
+
+      function renderPropertyAdd(page) {
+        const fixture = page.portabilityFixture;
+        if (propertyState === "saved") {
+          const confirmation = section("Prototype create result", "card");
+          confirmation.append(element("p", "CreateProperty succeeded in the synthetic fixture only. No API request was sent and no record was persisted."));
+          confirmation.append(button("Create another property", "secondary-button", () => navigateTo("property-check")));
+          confirmation.append(button("Return to Property Search", "secondary-button", () => navigateTo("property-search")));
+          content.append(confirmation);
+          return;
+        }
+
+        const fixturePanel = renderFixturePanel("Prototype-only scenarios (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated duplicate-check outcome", fixture.duplicateScenarios, propertyDuplicateScenario, value => {
+            propertyDuplicateScenario = value;
+          });
+          renderFixtureSelect(panel, "Simulated CreateProperty outcome", fixture.createScenarios, propertyCreateScenario, value => {
+            propertyCreateScenario = value;
+          });
+        });
+        content.append(fixturePanel);
+        if (propertyState === "duplicate-resolution") {
+          const duplicate = section("Potential duplicate (synthetic fixture)", "card");
+          const match = fixture.syntheticDuplicate;
+          duplicate.append(element("p", `${match.assetName} · ${match.uniqueReferenceCode}`));
+          duplicate.append(element("p", `${match.propertyType} — ${match.address}`));
+          duplicate.append(element("p", `Ownership: ${match.ownership}`));
+          duplicate.append(element("p", "Review before continuing. This is a synthetic match; no existing property is changed."));
+          duplicate.append(button("Continue with simulated creation", "primary-button", simulatePropertyCreate));
+          duplicate.append(button("Return to editing", "secondary-button", () => {
+            propertyState = "editing";
+            render();
+          }));
+          content.append(duplicate);
+        } else if (propertyState === "checking-duplicates") {
+          setStatus(content, "SearchProperties duplicate check is in progress (simulated).");
+        } else if (propertyState === "creating") {
+          setStatus(content, "CreateProperty is in progress (simulated).");
+        } else if (propertyState === "error") {
+          setStatus(content, propertyErrorMessage || "The selected operation failed (simulated). Form values are preserved.", "error");
+        }
+
+        const form = element("form", undefined, "company-form");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          submitPropertyForm(form);
+        });
+        const header = section("Property type and ownership context", "card");
+        appendRuntimeSelect(header, "property-division", "Division (synthetic context)", propertyDraft.divisionId, value => {
+          propertyDraft.divisionId = value;
+          render();
+        }, true, { options: fixture.divisions });
+        appendRuntimeSelect(header, "property-type", "Property type (synthetic runtime lookup)", propertyDraft.propertyTypeId, value => {
+          propertyDraft.propertyTypeId = value;
+          const selected = fixture.propertyTypes.find(type => type.id === value);
+          propertyDraft.divisionId = selected ? selected.division : "";
+          render();
+        }, true, { options: fixture.propertyTypes.map(type => ({ id: type.id, label: type.label })) });
+        const selectedType = fixture.propertyTypes.find(type => type.id === propertyDraft.propertyTypeId);
+        if (selectedType && selectedType.kind === "development") {
+          appendRuntimeSelect(header, "property-agency-type", "Agency type", propertyDraft.agencyTypeId, value => {
+            propertyDraft.agencyTypeId = value;
+            render();
+          }, true, { options: fixture.agencyTypes });
+        }
+        form.append(header);
+
+        const formGrid = element("div", undefined, "property-form-grid");
+        const location = section("Address and location", "company-form");
+        appendTextField(location, "property-add-address-line1", "Address line 1", {
+          required: true,
+          maxLength: 300,
+          value: propertyDraft.addressLine1,
+          onInput: value => { propertyDraft.addressLine1 = value; },
+        });
+        appendTextField(location, "property-add-city", "City or town", {
+          value: propertyDraft.city,
+          onInput: value => { propertyDraft.city = value; },
+        });
+        appendRuntimeSelect(location, "property-add-country", "Country (synthetic lookup)", propertyDraft.country, value => {
+          propertyDraft.country = value;
+        }, true, { options: fixture.countryOptions });
+        location.append(element("p", "Address lookup, geocoding, map, and address verification are runtime services and are not connected in this prototype.", "muted"));
+        formGrid.append(location);
+
+        const details = section("Management and characteristics", "company-form");
+        if (selectedType && selectedType.kind === "development") {
+          appendTextField(details, "property-manager", "Development manager (synthetic user lookup)", {
+            required: true,
+            value: propertyDraft.manager,
+            onInput: value => { propertyDraft.manager = value; },
+          });
+          appendTextField(details, "property-offices", "Offices (synthetic lookup)", {
+            required: true,
+            value: propertyDraft.offices,
+            onInput: value => { propertyDraft.offices = value; },
+          });
+          if (["joint", "multiple"].includes(propertyDraft.agencyTypeId)) {
+            appendTextField(details, "property-agents", "Agents (synthetic lookup)", {
+              required: true,
+              value: propertyDraft.agents,
+              onInput: value => { propertyDraft.agents = value; },
+            });
+          }
+        } else {
+          appendTextField(details, "property-management-office", "Managing office (synthetic lookup)", {
+            value: propertyDraft.offices,
+            onInput: value => { propertyDraft.offices = value; },
+          });
+        }
+        appendTextField(details, "property-name", "Property name", {
+          value: propertyDraft.propertyName,
+          onInput: value => { propertyDraft.propertyName = value; },
+        });
+        if (selectedType && selectedType.kind === "property") {
+          appendTextField(details, "property-bedrooms", "Bedrooms (synthetic characteristic)", {
+            type: "number",
+            value: propertyDraft.bedrooms,
+            onInput: value => { propertyDraft.bedrooms = value; },
+          });
+        }
+        if (propertyDraft.divisionId === "commercial") {
+          appendTextField(details, "property-commercial-area", "Commercial area (synthetic value)", {
+            value: propertyDraft.commercialArea,
+            onInput: value => { propertyDraft.commercialArea = value; },
+          });
+          details.append(element("p", "Floor breakdown, accreditation, and ESG fields depend on runtime configuration.", "muted"));
+        }
+        appendTextField(details, "property-important-information", "Important information", {
+          multiline: true,
+          value: propertyDraft.importantInformation,
+          onInput: value => { propertyDraft.importantInformation = value; },
+        });
+        formGrid.append(details);
+        form.append(formGrid);
+
+        const footer = element("div", undefined, "sticky-actions");
+        footer.append(button("Cancel", "secondary-button", cancelProperty));
+        const save = element("button", "Save property", "primary-button");
+        save.type = "submit";
+        save.disabled = ["checking-duplicates", "creating", "duplicate-resolution"].includes(propertyState);
+        footer.append(save);
+        form.append(footer);
+        content.append(form);
+        if (!["checking-duplicates", "creating", "error"].includes(propertyState)) {
+          const operation = page.operations.find(item => item.operationId === "CreateProperty");
+          setStatus(content, `${operation.operationId}: ${operation.method} ${operation.path} (simulated; not executed)`);
+        }
+      }
+
+      function submitPropertyForm(form) {
+        if (!form.reportValidity()) return;
+        propertyErrorMessage = "";
+        propertyState = "checking-duplicates";
+        render();
+        window.setTimeout(() => {
+          if (propertyDuplicateScenario === "error") {
+            propertyState = "error";
+            propertyErrorMessage = "SearchProperties duplicate check failed (simulated). Form values are preserved.";
+          } else if (propertyDuplicateScenario === "match") {
+            propertyState = "duplicate-resolution";
+          } else {
+            simulatePropertyCreate();
+            return;
+          }
+          render();
+        }, 120);
+      }
+
+      function simulatePropertyCreate() {
+        propertyState = "creating";
+        render();
+        window.setTimeout(() => {
+          propertyState = propertyCreateScenario === "success" ? "saved" : "error";
+          propertyErrorMessage = propertyState === "error"
+            ? "CreateProperty failed (simulated). Form values are preserved."
+            : "";
+          render();
+        }, 120);
+      }
+
+      function cancelProperty() {
+        propertyCheckAddress = {
+          addressLine1: propertyDraft.addressLine1,
+          city: propertyDraft.city,
+          country: propertyDraft.country,
+        };
+        propertyCheckState = "idle";
+        activePage = "property-check";
+        editing = false;
+        render();
       }
 
       function runCompanySearch(page) {
@@ -1576,6 +2105,19 @@
           companyErrorMessage = "";
         }
         if (pageId === "company-duplicate-check") companyDuplicateState = "idle";
+        if (pageId === "property-check") {
+          if (candidate) propertyCheckAddress = {
+            addressLine1: candidate.addressLine1 || "",
+            city: candidate.city || "",
+            country: candidate.country || "",
+          };
+          propertyCheckState = "idle";
+        }
+        if (pageId === "property-add") {
+          propertyDraft = createPropertyDraft(candidate || {});
+          propertyState = "editing";
+          propertyErrorMessage = "";
+        }
         activePage = pageId;
         editing = false;
         render();
@@ -1638,9 +2180,9 @@
           document.documentElement.style.setProperty("--body-font", tokens.typography.family);
           document.documentElement.style.setProperty("--body-size", bodyTypography[0].trim());
           document.documentElement.style.setProperty("--body-line", bodyTypography[1].trim());
+          renderNavigation(contract.navigation);
           draftWidgets = [...contract.pageContracts.find(item => item.id === "dashboard").portabilityFixture.widgetInstances];
           savedWidgets = [...draftWidgets];
-          navButtons.forEach(node => node.addEventListener("click", () => navigateTo(node.dataset.page)));
           render();
         } catch (error) {
           content.replaceChildren(element("p", error.message));
