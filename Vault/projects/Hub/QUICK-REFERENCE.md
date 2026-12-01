@@ -22,7 +22,7 @@
 | **[architecture-blueprint.md](./Architecture & Infrastructure/architecture-blueprint.md)** | System architecture overview | C4 diagrams, ArchiMate layers, component roles | Architects, senior developers |
 | **[source-inventory.md](./Architecture & Infrastructure/source-inventory.md)** | Runtime projects and their purposes | All .NET projects, their roles, dependencies | Developers, architects |
 | **[message-transport-inventory.md](./Architecture & Infrastructure/message-transport-inventory.md)** | WebJob handlers and async processing | 60+ handler catalog, message types, feature areas | Developers, operations |
-| **[process-flows.md](./Architecture & Infrastructure/process-flows.md)** | Key process flows with Mermaid diagrams | 12 diagrams (Thirdfort, tenancy, brochures, integrations, email, and more) | All teams, operations |
+| **[process-flows.md](./Architecture & Infrastructure/process-flows.md)** | Key process flows with Mermaid diagrams | 14 diagrams, including contact address/property-association changes and user reassignment | All teams, operations |
 | **[business-rules.md](./Architecture & Infrastructure/business-rules.md)** | Integration-specific business rules | 22+ Gherkin scenarios (Thirdfort, CDD, notifications) | Developers, QA |
 
 ### 📋 Guides & Summaries
@@ -116,7 +116,7 @@
 ### Infrastructure ✅
 
 - [x] 60+ WebJob handler catalog
-- [x] 12 Mermaid process flow diagrams
+- [x] 14 Mermaid process flow diagrams
 - [x] 22+ integration business rules
 - [x] Architecture blueprint
 - [x] Source inventory

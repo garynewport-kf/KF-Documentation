@@ -47,8 +47,9 @@
 - Message types, feature areas, and responsibilities
 - Integration points and processing flows
 
-**[process-flows.md](./Architecture & Infrastructure/process-flows.md)** (9.3 KB)
-- 12 Mermaid diagrams for key processes
+**[process-flows.md](./Architecture & Infrastructure/process-flows.md)**
+- 14 Mermaid diagrams for key processes
+- Includes contact address/property-association changes and user reassignment
 - Thirdfort, notifications, CDD, opt-in, documents, conversions
 - End-to-end event flow visualization
 
@@ -90,15 +91,13 @@
 | **Total Files** | 14 markdown files |
 | **Total Size** | 186 KB |
 | **Core Entities** | 5 (Contact, Property, Activity, Requirement, Tenancy) |
-| **State Machines** | 8 |
-| **Valid State Transitions** | 46+ |
+| **Activity/Requirement Status Rules** | Handler-derived; no universal transition matrix |
 | **API Workflows** | 6 |
 | **API Endpoints Documented** | 50+ |
-| **Gherkin Scenarios** | 51 |
-| **Mermaid Diagrams** | 8+ |
+| **Gherkin Scenarios** | 64 tracked scenarios |
+| **Mermaid Diagrams** | 14 process-flow diagrams |
 | **WebJob Handlers Catalogued** | 60+ |
-| **Business Rules Documented** | 74 scenarios + 11 rules table |
-| **Process Flows Visualized** | 12 diagrams |
+| **Business Rules Documented** | 64 scenarios + 11 rules table |
 
 ---
 
@@ -190,13 +189,13 @@ Vault\projects\Hub\
 ├─ 🏢 BUSINESS DOMAIN (NEW THIS SESSION)
 │  ├─ CORE-DOMAIN.md ..................... 5 core entities, relationships, processes
 │  ├─ API-WORKFLOWS.md ................... 6 end-to-end workflows with API details
-│  └─ STATE-MACHINES-VALIDATORS.md ....... 8 state machines, 33 state-machine scenarios
+│  └─ STATE-MACHINES-VALIDATORS.md ....... Handler-derived status rules, 23 remaining scenarios
 │
 ├─ 🏗️ ARCHITECTURE & INFRASTRUCTURE
 │  ├─ architecture-blueprint.md .......... System design & components
 │  ├─ source-inventory.md ............... Runtime projects
 │  ├─ message-transport-inventory.md .... 60+ WebJob handlers
-│  ├─ process-flows.md ................. 12 Mermaid diagrams
+│  ├─ process-flows.md ................. 14 Mermaid diagrams
 │  └─ business-rules.md ................ Integration business rules
 │
 ├─ 📋 GUIDES & SUMMARIES

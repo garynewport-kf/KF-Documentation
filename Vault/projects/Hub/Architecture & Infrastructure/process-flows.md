@@ -2,7 +2,7 @@
 
 ## Status
 
-These are source-derived first-pass flows. They document confirmed behaviour for the Thirdfort asynchronous journey and several high-value business processes. Additional flows are required for property, contact, and remaining integration journeys.
+These are source-derived first-pass flows. They document confirmed behaviour for the Thirdfort asynchronous journey and several high-value business processes, including contact address/property-association changes and user reassignment. Other property, contact, churn-risk, and integration journeys remain open.
 
 ## Generic asynchronous processing
 
@@ -320,11 +320,170 @@ Sources:
 - `src/WebJobs/KnightFrank.Antares.DotmailerWebJob/Emails/Handlers/BaseEmailHandler.cs`
 - `src/WebJobs/KnightFrank.Antares.WebJobs.Email/MessageHandlers/SendEmailQueueMessageHandler.cs`
 
+## Contact address and property-association changes
+
+The contact address endpoints update a Contact's residential and business
+address associations. They are distinct from changing a Building or
+Development's `PropertyManagementContact` list.
+
+```mermaid
+flowchart TD
+    residential["PUT /contacts/{id}/residentialaddresses"] --> service["ContactsService loads current associations and preserves the supplied contact version"]
+    business["PUT /contacts/{id}/businessaddresses"] --> service
+    addBusiness["POST /contacts/{id}/businessaddress"] --> service
+    service --> createRecords["Create missing address/property records and prepare ContactPropertiesCommand"]
+    createRecords --> update["ContactPropertiesCommandHandler loads Contact and captures old state"]
+    update --> validate["Validate and assign current address associations"]
+    validate --> instruction{"Removed address belongs to a current instruction?"}
+    instruction -->|yes, no replacement supplied| reject["Reject with Contact_Address_RelatedToInstructions"]
+    instruction -->|yes, replacement supplied| replace["Publish address-replacement event for affected instruction parties"]
+    instruction -->|no| persist["Save contact associations and version"]
+    replace --> persist
+    persist --> removed{"Any address associations removed?"}
+    removed -->|yes| partyUpdate["Publish ContactPropertyRemovedEvent"]
+    partyUpdate --> activeParties["Update matching parties on current Activities, Requirements, and Offers"]
+    removed -->|no| primary{"Primary address changed?"}
+    activeParties --> primary
+    primary -->|yes| notify["Queue primary-address notification and NorthStar update"]
+    primary -->|no| audit["Audit association and consent changes"]
+    notify --> audit
+    audit --> qube["Synchronize to Qube when Contact is Qube-synchronized"]
+```
+
+### Observed rules and side effects
+
+- `GET /contacts/{id}/address` supplies the existing associations used by the
+  update service. The residential and business update paths preserve existing
+  associations while applying the supplied collection; the command carries the
+  Contact version.
+- The address mapper soft-removes omitted residential address associations
+  (`NotCurrent = true`, `IsPrimary = false`). When consent validation is
+  enabled, the residential collection must have at most one primary address,
+  must not duplicate existing address IDs, and must include required consent
+  values.
+- If an address being removed is linked to a current Instruction, removal is
+  rejected with `Contact_Address_RelatedToInstructions` unless an
+  `UpdateInstructionsContactAddressCommand` supplies a replacement. For each
+  affected instruction, the replacement event updates matching billing,
+  credit-control, or client party addresses through the Instruction update
+  handler.
+- After removal, `ContactPropertyRemovedEventHandler` updates only matching
+  parties on current Activities, Requirements, and Offers. For Activity and
+  Requirement billing-contact roles it clears the address; for other matching
+  Activity/Requirement parties and current Offer parties it assigns the
+  Contact's new primary address.
+- If a removed residential address is not still used by another current
+  Contact and its Property is a `ResidentialAddress`, the associated Property
+  is changed to `Unknown`, audited, and refreshed.
+- In the `ContactPropertiesCommandHandler` path, changing the primary address
+  queues a primary-address notification and a NorthStar Contact update. A
+  residential primary address change also requests tenancy-agreement
+  regeneration and publishes `ContactPrimaryResidentialAddressChangedDomainEvent`.
+  Contact address and consent changes are audited; Qube synchronization is
+  requested only when the Contact is already Qube-synchronized.
+- Ownership updates are conditional: when `UpdateOwnerships` is set, current
+  ownerships for listed addresses receive the corresponding primary/secondary
+  ownership type. New or overlapped ownerships are created only when the
+  address command includes the relevant ownership command.
+- Separate ownership-create/update commands can change a Contact's primary
+  residential address through `ContactAddressUpdatedEventHandler`. That path
+  marks the selected ContactAddress primary and correspondence-confidential,
+  saves it, queues a primary-address notification, requests agreement
+  regeneration, and audits the change.
+
+This flow does not establish a general edit endpoint for property-management
+contacts. Building and Development create mappings accept
+`ManagementCompanyContactsIds`; their update mappings ignore the
+`PropertyManagementContact` collection.
+
+Sources:
+
+- `src/KnightFrank.Antares.Api/Controllers/ContactsController.cs`
+- `src/KnightFrank.Antares.Api/Services/Contact/ContactsService.cs`
+- `src/KnightFrank.Antares.Domain/Contact/CommandHandlers/ContactPropertiesCommandHandler.cs`
+- `src/KnightFrank.Antares.Domain/Contact/CommandHandlers/Relations/ContactPropertyMapper.cs`
+- `src/KnightFrank.Antares.Domain/Contact/EventHandlers/ContactAddressUpdatedEventHandler.cs`
+- `src/KnightFrank.Antares.Domain/Contact/EventHandlers/ContactPropertyRemovedEventHandler.cs`
+- `src/KnightFrank.Antares.Domain/Instruction/EventHandlers/UpdateInstructionContactAddressEventHandler.cs`
+- `src/KnightFrank.Antares.Domain/Property/CommandHandlers/CreateContactPropertiesCommandHandler.cs`
+- `src/KnightFrank.Antares.Domain/Building/BuildingMapperProfile.cs`
+- `src/KnightFrank.Antares.Domain/Development/DevelopmentMapperProfile.cs`
+- `src/Tests/KnightFrank.Antares.Domain.UnitTests/Contact/CommandHandlers/ContactPropertiesCommandHandlerTests.cs`
+- `src/Tests/KnightFrank.Antares.Domain.UnitTests/Contact/EventHandlers/ContactAddressUpdatedEventHandlerTest.cs`
+
+## User reassignment
+
+`POST /users/user/reassignment` validates and queues the request; the API
+returns `200 OK` after enqueueing, not after tenancy or downstream updates
+complete.
+
+```mermaid
+flowchart TD
+    request["POST /users/user/reassignment"] --> validate["Require non-empty new user, existing users and role, SystemAdministrator, and both users holding selected role"]
+    validate -->|invalid| error["Return validation error"]
+    validate -->|valid| enqueue["Queue ReassignUserQueueMessage with old/new user, role, and current user"]
+    enqueue --> accepted["API returns OK"]
+    enqueue --> trigger["ReassignUser queue trigger publishes message to handler"]
+    trigger --> role{"RoleCode"}
+    role -->|PropertyManager| pmQuery["Find progressions assigned to old manager; tenancy is PreLet or Current and not fallen through"]
+    pmQuery -->|none| noPm["Return without updates"]
+    pmQuery -->|found| pmBulk["Bulk update PropertyManagerId to new user"]
+    pmBulk --> pmSideEffects["Per progression: audit, refresh tenancy search, publish PropertyManagerUpdated event, synchronize tenancy to Qube"]
+    pmSideEffects --> pmFailure{"Per-progression follow-up throws?"}
+    pmFailure -->|yes| warn["Log warning; continue; database reassignment is not rolled back"]
+    pmFailure -->|no| pmDone["Continue to next progression"]
+    role -->|EotBusinessSupportCoordinator or SeniorEotOperationsCoordinator| eotQuery["Find progressions assigned to old coordinator; tenancy is PreLet or Current and not fallen through"]
+    eotQuery -->|none| noEot["Return without updates"]
+    eotQuery -->|found| eotBulk["Bulk update EndOfTenancyCoordinatorId and audit changed progressions"]
+    role -->|other role| noBranch["No matching reassignment branch in this handler"]
+```
+
+### Observed rules and boundaries
+
+- The command handler requires the current user to be a
+  `SystemAdministrator`; validates that both users and the selected role exist;
+  and requires both users to have that role. A missing `NewUserId` is rejected.
+- `ReassignUserQueueMessage` is consumed by the WebJobs
+  `Api.Settings.Queue.ReassignUser` trigger. The trigger can be disabled by
+  `Disable_ReassignJob`.
+- The `PropertyManager` branch selects `TenancyProgression` records whose
+  `PropertyManagerId` is the old user and whose Tenancy status is `PreLet` or
+  `Current`, excluding fallen-through Tenancies. The query has no explicit
+  Tenancy-type filter. It bulk-updates the manager ID before its per-record
+  follow-up work.
+- Each Property Manager follow-up records audit data, refreshes the tenancy
+  search index, publishes a `PropertyManagerUpdated` event to the Tenancy
+  Service Bus topic (including old manager/current user and Residential
+  Lettings/GB metadata), and requests Qube synchronization. The event is the
+  integration boundary for downstream task reassignment; the handler does not
+  directly update an external task store.
+- Exceptions in a Property Manager per-record follow-up are caught and logged
+  as warnings, then processing continues. Because the manager IDs are bulk
+  updated before these follow-ups, this path is not atomic and does not roll
+  back those IDs when an individual follow-up fails.
+- The `EotBusinessSupportCoordinator` and
+  `SeniorEotOperationsCoordinator` branches use the same Tenancy status and
+  fallen-through filters, update `EndOfTenancyCoordinatorId`, and record audit
+  changes. This handler does not run the Property Manager search refresh,
+  integration-event, task-reassignment, or Qube-sync path for those roles.
+- The worker contains explicit branches for these three role codes; this is
+  not a generic reassignment of every user-owned record.
+
+Sources:
+
+- `src/KnightFrank.Antares.Api/Controllers/UsersController.cs`
+- `src/KnightFrank.Antares.Domain/User/Commands/ReassignUserCommand.cs`
+- `src/KnightFrank.Antares.Domain/User/CommandHandlers/ReassignUserCommandHandler.cs`
+- `src/KnightFrank.Antares.Common/Queue/Messages/ReassignUserQueueMessage.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs/Functions.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs/MessageHandlers/ReassignUserCommandHandler.cs`
+- `src/Hub.Contracts/IntegrationEvents/Tenancy/TenancyPropertyManagerUpdatedEvent.cs`
+
 ## Process documentation gaps
 
-- Entry points for the main property contact-change and churn-risk journeys.
+- Tenancy churn-risk journey.
+- Property-management contact edit path; the inspected Building/Development update mappings do not update this collection.
 - Requirement auto-match and scheduled notification flow.
-- User reassignment flow (task transfer, tenancy role updates).
 - Search indexing and projection consistency flow.
 - User-visible outcomes and SLAs for each process.
 - Retry, poison-message, and dead-letter paths for each process.

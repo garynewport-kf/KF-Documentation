@@ -83,7 +83,6 @@ but production validation and review remain open.
 - Activity and Requirement status rules are now documented from the relevant
   configuration, validation, update, offer, and completion handlers. Broader
   handler coverage remains optional follow-up.
-- Add property contact-change and user reassignment flows.
 - Add search indexing and projection consistency flow.
 - Add error, retry, reconciliation, and idempotency flows for the highest-risk handlers.
 - Add remaining document visibility and notification scheduling rules.
