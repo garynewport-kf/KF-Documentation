@@ -26,7 +26,7 @@ flowchart LR
 | Checkpoint | Status | What remains |
 |---|---|---|
 | Current-state source documentation | Substantially complete | Selected additional handler and error-path coverage remains optional follow-up. |
-| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla specimen are recorded. The specimen now exercises Dashboard, Contact, Company, and Property search/create flows against persistent browser-local SQLite, including create/update and reset. Exact Angular API request/status verification remains pending; product/browser/accessibility approval remains open, and P4 comparison follows an approved replacement prototype. |
+| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla specimen are recorded. The specimen exercises Dashboard, Contact, Company, Property, and representative Activity search/create flows against persistent browser-local SQLite, including create/update and reset. Exact Angular API request/status verification remains pending; product/browser/accessibility approval remains open, and P4 comparison follows an approved replacement prototype. |
 | Production configuration and transports | Partial | Confirm production hosting, naming and operational transport policies. |
 | Business and technical validation | Not started | Obtain SME review and approval of documented behaviour. |
 | Operations handoff | Not started | Confirm ownership, monitoring, security, service levels and recovery. |
@@ -144,7 +144,7 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   screens in a non-Angular framework using only the documented contract. Record
   any assumptions or missing inputs and update the contract. **A vanilla
   HTML/CSS/JavaScript proof consumes the v1 contract and now exercises
-  Dashboard, Contact, Company, and Property search, duplicate checks,
+  Dashboard, Contact, Company, Property, and Activity search, duplicate checks,
   create/update, and dashboard settings using synthetic SQLite data persisted
   in IndexedDB. Browser validation includes reload and reset; see
   [portability proof](../GUI/non-angular-portability-proof.md). Product

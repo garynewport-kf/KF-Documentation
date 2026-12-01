@@ -294,6 +294,65 @@
     });
   }
 
+  function activityRows({ searchText = "", status = "all" } = {}) {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT a.id, a.reference_code AS referenceCode, a.activity_name AS activityName,
+              a.activity_type AS activityType, a.service_line AS serviceLine, a.status,
+              a.property_id AS propertyId, a.negotiator, a.price,
+              p.asset_name AS assetName, p.address, p.city,
+              a.details_json AS detailsJson
+       FROM activities a
+       LEFT JOIN properties p ON p.id = a.property_id
+       WHERE (? = '' OR LOWER(a.activity_name || ' ' || a.reference_code || ' ' ||
+                              a.activity_type || ' ' || a.service_line || ' ' ||
+                              a.status || ' ' || COALESCE(p.asset_name, '') || ' ' ||
+                              COALESCE(p.address, '')) LIKE ?)
+         AND (? = 'all' OR a.status = ?)
+       ORDER BY a.activity_name COLLATE NOCASE, a.id`,
+      [searchText.trim(), query, status, status],
+    );
+  }
+
+  function saveActivity(draft) {
+    const details = JSON.stringify(draft);
+    const updatedAt = new Date().toISOString();
+    const values = [
+      draft.activityName.trim(),
+      draft.activityType,
+      draft.serviceLine,
+      draft.status,
+      Number(draft.propertyId),
+      draft.negotiator.trim(),
+      draft.price.trim(),
+      details,
+      updatedAt,
+    ];
+
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE activities
+           SET activity_name = ?, activity_type = ?, service_line = ?, status = ?,
+               property_id = ?, negotiator = ?, price = ?, details_json = ?, updated_at = ?
+           WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The activity no longer exists in the local database.");
+        return draft.id;
+      }
+
+      const nextReference = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM activities").nextId;
+      sql.run(
+        `INSERT INTO activities (reference_code, activity_name, activity_type, service_line, status,
+                                 property_id, negotiator, price, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-A-${String(nextReference).padStart(3, "0")}`, ...values.slice(0, 8), updatedAt, updatedAt],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -330,8 +389,37 @@
     return selectOne(
       `SELECT (SELECT COUNT(*) FROM contacts) AS contacts,
               (SELECT COUNT(*) FROM companies) AS companies,
-              (SELECT COUNT(*) FROM properties) AS properties`,
+              (SELECT COUNT(*) FROM properties) AS properties,
+              (SELECT COUNT(*) FROM activities) AS activities`,
     );
+  }
+
+  function seedActivities() {
+    const createdAt = "2026-01-15T12:00:00.000Z";
+    const activities = [
+      { reference: "SYN-A-001", name: "Example House sale", type: "FreeholdSale", serviceLine: "ResidentialSales", status: "ForSaleOnMarket", propertyId: 1, negotiator: "Avery Demo", price: "425000" },
+      { reference: "SYN-A-002", name: "Example House Building letting", type: "OpenMarketLetting", serviceLine: "ResidentialLettings", status: "ToLetOnMarket", propertyId: 2, negotiator: "Morgan Demo", price: "1800" },
+      { reference: "SYN-A-003", name: "Example Development appraisal", type: "Assignment", serviceLine: "CommercialAgency", status: "UnderOfferOnMarket", propertyId: 3, negotiator: "Jordan Example", price: "1250000" },
+      { reference: "SYN-A-004", name: "Example Estate rent review", type: "RentReview", serviceLine: "ResidentialLettings", status: "Reserved", propertyId: 4, negotiator: "Avery Demo", price: "" },
+    ];
+    activities.forEach(activity => {
+      const details = {
+        activityName: activity.name,
+        activityType: activity.type,
+        serviceLine: activity.serviceLine,
+        status: activity.status,
+        propertyId: String(activity.propertyId),
+        negotiator: activity.negotiator,
+        price: activity.price,
+      };
+      sql.run(
+        `INSERT INTO activities (reference_code, activity_name, activity_type, service_line, status,
+                                 property_id, negotiator, price, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [activity.reference, activity.name, activity.type, activity.serviceLine, activity.status,
+          activity.propertyId, activity.negotiator, activity.price, JSON.stringify(details), createdAt, createdAt],
+      );
+    });
   }
 
   function seedRows() {
@@ -602,6 +690,42 @@
       }
     }
 
+    if (version < 2) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE activities (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            activity_name TEXT NOT NULL,
+            activity_type TEXT NOT NULL,
+            service_line TEXT NOT NULL,
+            status TEXT NOT NULL,
+            property_id INTEGER NOT NULL,
+            negotiator TEXT NOT NULL DEFAULT '',
+            price TEXT NOT NULL DEFAULT '',
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX activities_name_idx ON activities(activity_name);
+          CREATE INDEX activities_status_idx ON activities(status);
+        `);
+        seedActivities();
+        sql.run("PRAGMA user_version = 2");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -612,6 +736,8 @@
       propertyRows,
       propertyDuplicates,
       saveProperty,
+      activityRows,
+      saveActivity,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -621,10 +747,12 @@
         sql.run("DELETE FROM contacts");
         sql.run("DELETE FROM companies");
         sql.run("DELETE FROM properties");
+        sql.run("DELETE FROM activities");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
         seedRows();
+        seedActivities();
       }),
     });
   }

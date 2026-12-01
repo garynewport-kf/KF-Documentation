@@ -8,12 +8,13 @@ Bootstrap, Angular Material, generated client, authentication, or backend
 dependency. It demonstrates Dashboard plus the Contact Search, Duplicate Check,
 and Create Contact routes, along with Company Search, duplicate check, and
 create. The Properties menu also provides Search, pre-create duplicate check,
-and Create flows. Contact, Company, and Property response/lookup scenarios are
-synthetic fixtures; the proof is not a replacement GUI and does not persist
-real business data. Synthetic contacts, companies, properties, tasks, and
-widget summaries are stored in SQLite running in the browser. Create/update
-operations and dashboard layout changes persist locally in IndexedDB-backed
-storage and can be restored with **Reset demo data**.
+and Create flows. The Activities menu provides Search and a representative
+Create/Edit form. Contact, Company, Property, and Activity response/lookup
+scenarios are synthetic fixtures; the proof is not a replacement GUI and does
+not persist real business data. Synthetic contacts, companies, properties,
+activities, tasks, and widget summaries are stored in SQLite running in the
+browser. Create/update operations and dashboard layout changes persist locally
+in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
 The proof reads the versioned JSON instance at runtime. It demonstrates the
 documented shell, responsive columns, source design tokens, dashboard
@@ -29,15 +30,19 @@ resolution, local SQLite create/update, and simulated create-error handling.
 Property Search supports filters, list/map preview, paging, query
 prepopulation, and SQL-backed create/update. Contact and Company forms also
 create and update local SQL records. Search and duplicate checks query the
-seeded mock records. Dashboard KPIs, tasks, widget summaries, preferences, and
-editable layout use local data. External services and authenticated APIs
-remain disconnected.
+seeded mock records. Activity Search supports text and status filters; the
+compact Activity form creates and edits local rows linked to synthetic assets.
+Its ActivityType and ActivityStatus options are a source-grounded subset;
+service-line choices and status eligibility remain synthetic, context-dependent
+fixtures. Dashboard KPIs, tasks, widget summaries, preferences, and editable
+layout use local data. External services and authenticated APIs remain
+disconnected.
 
 ## Validation
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 14 referenced operation IDs
+  parses with 856 paths and 953 operations; all 16 referenced operation IDs
   resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
@@ -58,10 +63,14 @@ remain disconnected.
   widen search, address prepopulation, duplicate-check match/empty/error,
   required-field validation, development-dependent fields, duplicate
   resolution, local SQLite create/update, and simulated create failure/retry.
+  Activity checks exercised local SearchActivities data/empty/error results,
+  text and status filters, create and edit saves, browser persistence, and
+  reset to seeded rows.
   No `/api` request or
   JavaScript page error was observed. At a 390px viewport, Contact, Company,
-  and Property forms fit without horizontal overflow.
-- Browser checks confirmed that contact, company, property, and dashboard
+  and Property forms fit without horizontal overflow; the representative
+  Activity form was also checked at this viewport.
+- Browser checks confirmed that contact, company, property, activity, and dashboard
   changes remain available after reload. Create confirmations showed the
   correct created state, and their edit actions restored the saved form data.
   Reset restored the seeded row counts and default dashboard settings.
@@ -93,6 +102,10 @@ remain disconnected.
   simulated errors are fixtures. The compact form demonstrates representative
   conditional behavior, not every property type's complete runtime-defined
   schema.
+- Activity Search and create/update use local SQLite and do not call production
+  endpoints. Activity type and status options are small source-grounded
+  subsets; service-line values, status eligibility, full contextual fields,
+  validation, and transition rules remain production/runtime dependencies.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -107,10 +120,10 @@ remain disconnected.
 - The API snapshot is local-development evidence and must be compared with the
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
-  proof implements Dashboard, Contact, Company, and representative Property
-  Search and Create flows. Property lookups, map/geocoding, full conditional
-  property schemas, and API responses remain runtime dependencies and are
-  represented only by clearly labeled synthetic fixtures.
+  proof implements Dashboard, Contact, Company, Property, and representative
+  Activity Search and Create flows. Property lookups, map/geocoding, full
+  conditional property/activity schemas, and API responses remain runtime
+  dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local
   connection failures were observed. See
   [runtime dependencies](./runtime-dependencies.md).

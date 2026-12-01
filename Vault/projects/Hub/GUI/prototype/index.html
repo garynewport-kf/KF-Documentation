@@ -213,6 +213,16 @@
       let propertyErrorMessage = "";
       let propertySaveMode = "created";
       let propertyReturnPage = "property-check";
+      let activitySearchState = "idle";
+      let activitySearchOutcome = "data";
+      let activitySearchQuery = "";
+      let activitySearchStatus = "all";
+      let activitySearchResults = [];
+      let activityDraft = createActivityDraft();
+      let activityState = "editing";
+      let activityErrorMessage = "";
+      let activitySaveMode = "created";
+      let activityReturnPage = "activity-search";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -312,6 +322,8 @@
           "property-search": "Property search",
           "property-check": "Property pre-create checks",
           "property-add": propertyState === "saved" ? `Property ${propertySaveMode}` : propertyDraft.id ? "Edit property" : "Create property",
+          "activity-search": "Activity search",
+          "activity-create": activityState === "saved" ? `Activity ${activitySaveMode}` : activityDraft.id ? "Edit activity" : "Create activity",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -333,6 +345,8 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
+        else if (activePage === "activity-search") renderActivitySearch(page);
+        else if (activePage === "activity-create") renderActivityAdd(page);
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -348,7 +362,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -434,7 +448,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -931,6 +945,199 @@
             ? `${operation.operationId} failed (simulated; no API request)`
             : `${operation.operationId}: local SQLite query (no API request)`;
         setStatus(content, statusText, propertySearchState === "error" ? "error" : "info");
+      }
+
+      function renderActivitySearch(page) {
+        const fixture = page.portabilityFixture;
+        const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
+          renderFixtureSelect(panel, "Simulated SearchActivities outcome", fixture.responseScenarios, activitySearchOutcome, value => {
+            activitySearchOutcome = value;
+          });
+        });
+        content.append(fixturePanel);
+
+        const form = element("form", undefined, "card");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          runActivitySearch(page);
+        });
+        const fields = element("div", undefined, "search-grid");
+        appendTextField(fields, "activity-search-query", "Activity, asset, or reference", {
+          type: "search",
+          value: activitySearchQuery,
+          onInput: value => { activitySearchQuery = value; },
+        });
+        const activityFixture = contract.pageContracts.find(item => item.id === "activity-create").portabilityFixture;
+        appendRuntimeSelect(fields, "activity-search-status", "Status", activitySearchStatus, value => {
+          activitySearchStatus = value;
+        }, false, { options: [{ id: "all", label: "All statuses" }, ...activityFixture.statuses] });
+        form.append(fields);
+        const actions = element("div", undefined, "actions");
+        const submit = element("button", "Search activities", "primary-button");
+        submit.type = "submit";
+        submit.disabled = activitySearchState === "loading";
+        actions.append(submit, button("Create activity", "secondary-button", () => navigateTo("activity-create")));
+        form.append(actions);
+        content.append(form);
+
+        const results = section("Activity search results", "card");
+        if (activitySearchState === "idle") {
+          results.append(element("p", "Search the synthetic activities using browser-local SQLite."));
+        } else if (activitySearchState === "loading") {
+          results.append(element("p", "Searching the local SQLite activities table…"));
+        } else if (activitySearchState === "error") {
+          results.append(element("p", "The simulated search failed. Query and status are preserved.", "error-message"));
+        } else if (activitySearchState === "empty") {
+          results.append(element("p", "No local demo activities matched these criteria."));
+        } else {
+          results.append(element("p", `${activitySearchResults.length} local result${activitySearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          activitySearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.activityName));
+            summary.append(element("span", `${item.activityType} · ${item.serviceLine} · ${item.status}`));
+            summary.append(element("span", `Related asset: ${item.assetName || "Unavailable"}${item.address ? ` — ${item.address}` : ""}`));
+            summary.append(element("span", `Reference: ${item.referenceCode}`));
+            row.append(summary, button("Edit activity", "secondary-button", () => navigateTo("activity-create", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+        const operation = contract.pageContracts.find(item => item.id === "activity-search")
+          .operations.find(item => item.operationId === "SearchActivities");
+        const statusText = activitySearchState === "loading"
+          ? `${operation.operationId}: loading local SQLite query`
+          : activitySearchState === "error"
+            ? `${operation.operationId} failed (simulated; no API request)`
+            : `${operation.operationId}: local SQLite query (no API request)`;
+        setStatus(content, statusText, activitySearchState === "error" ? "error" : "info");
+      }
+
+      function runActivitySearch(page) {
+        activitySearchState = "loading";
+        render();
+        window.setTimeout(() => {
+          if (activitySearchOutcome === "error") {
+            activitySearchState = "error";
+          } else if (activitySearchOutcome === "empty") {
+            activitySearchResults = [];
+            activitySearchState = "empty";
+          } else {
+            activitySearchResults = localDatabase.activityRows({
+              searchText: activitySearchQuery,
+              status: activitySearchStatus,
+            });
+            activitySearchState = activitySearchResults.length ? "data" : "empty";
+          }
+          if (activePage === page.id) render();
+        }, 120);
+      }
+
+      function createActivityDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          activityName: details.activityName || "",
+          activityType: details.activityType || "",
+          serviceLine: details.serviceLine || "",
+          status: details.status || "",
+          propertyId: String(details.propertyId || candidate.propertyId || "1"),
+          negotiator: details.negotiator || "",
+          price: details.price || "",
+        };
+      }
+
+      function renderActivityAdd(page) {
+        const fixture = page.portabilityFixture;
+        if (activityState === "saved") {
+          const confirmation = section("Local SQLite save result", "card");
+          confirmation.append(element("p", `Activity ${activitySaveMode} in local SQLite. The change is saved in this browser.`));
+          confirmation.append(button("Edit this activity", "secondary-button", () => navigateTo("activity-create", activityDraft)));
+          confirmation.append(button("Create another activity", "secondary-button", () => navigateTo("activity-create")));
+          confirmation.append(button("Return to Activity Search", "secondary-button", () => navigateTo("activity-search")));
+          content.append(confirmation);
+          return;
+        }
+
+        const form = element("form", undefined, "company-form");
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          submitActivityForm(form);
+        });
+        const details = section("Representative activity details", "card");
+        appendTextField(details, "activity-name", "Activity name", {
+          required: true,
+          maxLength: 250,
+          value: activityDraft.activityName,
+          onInput: value => { activityDraft.activityName = value; },
+        });
+        appendRuntimeSelect(details, "activity-type", "Activity type (source enum subset)", activityDraft.activityType, value => {
+          activityDraft.activityType = value;
+        }, true, { options: fixture.activityTypes });
+        appendRuntimeSelect(details, "activity-service-line", "Service line (synthetic context)", activityDraft.serviceLine, value => {
+          activityDraft.serviceLine = value;
+        }, true, { options: fixture.serviceLines });
+        appendRuntimeSelect(details, "activity-status", "Status (synthetic context-dependent subset)", activityDraft.status, value => {
+          activityDraft.status = value;
+        }, true, { options: fixture.statuses });
+        const propertyOptions = localDatabase.propertyRows().map(property => ({
+          id: String(property.id),
+          label: `${property.assetName} · ${property.uniqueReferenceCode}`,
+        }));
+        appendRuntimeSelect(details, "activity-asset", "Related asset (local synthetic properties)", activityDraft.propertyId, value => {
+          activityDraft.propertyId = value;
+        }, true, { options: propertyOptions });
+        appendTextField(details, "activity-negotiator", "Negotiator (synthetic)", {
+          value: activityDraft.negotiator,
+          onInput: value => { activityDraft.negotiator = value; },
+        });
+        appendTextField(details, "activity-price", "Price or rent (synthetic value)", {
+          type: "number",
+          value: activityDraft.price,
+          onInput: value => { activityDraft.price = value; },
+        });
+        details.append(element("p", "Production activity fields, required values, and valid statuses depend on service line, activity type, asset, and runtime configuration. This short form does not implement production validation or status transitions.", "muted"));
+        form.append(details);
+        const footer = element("div", undefined, "sticky-actions");
+        footer.append(button("Cancel", "secondary-button", () => cancelActivity()));
+        const save = element("button", activityDraft.id ? "Update activity" : "Save activity", "primary-button");
+        save.type = "submit";
+        save.disabled = activityState === "saving";
+        footer.append(save);
+        form.append(footer);
+        content.append(form);
+        if (activityState === "error") setStatus(content, activityErrorMessage, "error");
+        if (activityState === "saving") setStatus(content, "Saving the activity to local SQLite…");
+      }
+
+      function submitActivityForm(form) {
+        if (!form.reportValidity()) return;
+        activityState = "saving";
+        activitySaveMode = activityDraft.id ? "updated" : "created";
+        activityErrorMessage = "";
+        render();
+        window.setTimeout(async () => {
+          try {
+            activityDraft.id = await localDatabase.saveActivity(activityDraft);
+            activityState = "saved";
+            refreshDatabaseStatus(`Activity ${activitySaveMode} in local SQLite.`);
+          } catch (error) {
+            activityState = "error";
+            activityErrorMessage = `Local SQLite activity save failed: ${error.message}`;
+          }
+          if (activePage === "activity-create") render();
+        }, 120);
+      }
+
+      function cancelActivity() {
+        activityDraft = createActivityDraft();
+        activityState = "editing";
+        activityErrorMessage = "";
+        activePage = activityReturnPage;
+        editing = false;
+        render();
       }
 
       function runPropertySearch(page) {
@@ -2394,6 +2601,12 @@
           if (!details && candidate && candidate.id) propertyDraft = { ...propertyDraft, ...candidate };
           propertyState = "editing";
           propertyErrorMessage = "";
+        }
+        if (pageId === "activity-create") {
+          if (activePage !== "activity-create") activityReturnPage = "activity-search";
+          activityDraft = createActivityDraft(candidate || {});
+          activityState = "editing";
+          activityErrorMessage = "";
         }
         activePage = pageId;
         editing = false;

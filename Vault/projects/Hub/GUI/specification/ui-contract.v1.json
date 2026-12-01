@@ -21,6 +21,8 @@
     { "id": "property-check", "path": "/property/check", "access": "authenticated", "contractRef": "../pages/property.md#routes-and-entry-points", "coverage": "source-derived" },
     { "id": "property-add", "path": "/property/add", "access": "authenticated", "contractRef": "../pages/property.md#addedit-page", "coverage": "source-derived" },
     { "id": "activity", "path": "/activity", "access": "authenticated", "contractRef": "../pages/activity.md", "coverage": "source-derived" },
+    { "id": "activity-search", "path": "/activity/search", "access": "authenticated", "contractRef": "../pages/activity.md#search-page", "coverage": "source-derived" },
+    { "id": "activity-create", "path": "/prototype/activity/create", "access": "prototype-only", "contractRef": "../pages/activity.md#addedit-page", "coverage": "prototype-only" },
     { "id": "development", "path": "/development", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "building", "path": "/building", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "estate", "path": "/estate", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
@@ -68,6 +70,15 @@
       "items": [
         { "id": "property-search", "label": "Search", "pageId": "property-search" },
         { "id": "property-create", "label": "Create", "pageId": "property-check" }
+      ]
+    },
+    {
+      "id": "activities",
+      "kind": "group",
+      "label": "Activities",
+      "items": [
+        { "id": "activity-search", "label": "Search", "pageId": "activity-search" },
+        { "id": "activity-create", "label": "Create", "pageId": "activity-create" }
       ]
     }
   ],
@@ -880,6 +891,132 @@
         { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-add-edit/property-add-edit.component.html and .ts" },
         { "kind": "source", "source": "KnightFrank.hub/src/app/property/property-add-edit/property-add-edit.config.ts and property-add-edit.schema.ts" },
         { "kind": "source", "source": "KnightFrank.hub/src/app/common/models/commands/property/create-or-update-property-command.ts" }
+      ]
+    },
+    {
+      "id": "activity-search",
+      "route": "/activity/search",
+      "contractRef": "../pages/activity.md#search-page",
+      "regions": [
+        { "id": "activity-search-form", "role": "search", "summary": "Search activities using a text query and an optional status filter." },
+        { "id": "activity-search-results", "role": "region", "summary": "Matching activities with their related asset, status, service line, and reference." }
+      ],
+      "controls": [
+        { "id": "activity-search-query", "kind": "search", "label": "Activity, asset, or reference" },
+        { "id": "activity-search-status", "kind": "enum-select", "label": "Status", "optionsFrom": "ActivityStatus values and runtime context" },
+        { "id": "search-activities", "kind": "submit", "label": "Search" }
+      ],
+      "actions": [
+        { "id": "search-activities", "operationId": "SearchActivities", "trigger": "Submit a text query or change the optional status filter." },
+        { "id": "create-activity-from-search", "trigger": "Open the prototype-only activity create form." },
+        { "id": "edit-activity", "trigger": "Open the selected activity in the prototype-only edit form." }
+      ],
+      "conditions": [
+        { "id": "activity-search-context-options", "rule": "Production search filters and status options depend on user, service line, asset, and runtime configuration." },
+        { "id": "activity-search-prototype", "rule": "The prototype searches synthetic browser-local SQLite records and does not call the production API." }
+      ],
+      "operations": [
+        { "operationId": "SearchActivities", "method": "POST", "path": "/activities/search", "requestSchema": "KnightFrank.Antares.Search.Activity.Queries.ActivitiesPageableQuery", "responseSchema": "KnightFrank.Antares.Search.Activity.QueryResults.ActivitySearchResult" }
+      ],
+      "transitions": [
+        { "from": "idle", "event": "Submit search", "to": "loading" },
+        { "from": "loading", "event": "Matching records returned", "to": "data" },
+        { "from": "loading", "event": "No matching records", "to": "empty" },
+        { "from": "loading", "event": "Search failure", "to": "error" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "No activity search has been submitted." },
+        { "id": "loading", "meaning": "A local SQLite activity query is running." },
+        { "id": "data", "meaning": "Matching synthetic activity rows are displayed." },
+        { "id": "empty", "meaning": "No local activities match the query and filter." },
+        { "id": "error", "meaning": "Show the simulated search failure and retain the search criteria." }
+      ],
+      "portabilityFixture": {
+        "responseScenarios": [
+          { "id": "data", "label": "Synthetic results" },
+          { "id": "empty", "label": "No results" },
+          { "id": "error", "label": "Search error" }
+        ]
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/activity/activity.module.ts and activity search module" },
+        { "kind": "source", "source": "KnightFrank.hub/src/KnightFrank.Antares.Api/Controllers/ActivitiesController.cs" },
+        { "kind": "prototype", "source": "Synthetic local SQLite search; no API request is sent." }
+      ]
+    },
+    {
+      "id": "activity-create",
+      "route": "/prototype/activity/create",
+      "contractRef": "../pages/activity.md#addedit-page",
+      "regions": [
+        { "id": "activity-form", "role": "form", "summary": "Representative activity fields linked to a local synthetic asset." },
+        { "id": "activity-form-actions", "role": "toolbar", "summary": "Save to local SQLite, cancel, or return to Activity Search." }
+      ],
+      "controls": [
+        { "id": "activity-name", "kind": "text", "label": "Activity name", "required": true },
+        { "id": "activity-type", "kind": "enum-select", "label": "Activity type", "optionsFrom": "ActivityType enum; prototype subset" },
+        { "id": "activity-service-line", "kind": "enum-select", "label": "Service line", "optionsFrom": "Current-user context; synthetic prototype options" },
+        { "id": "activity-status", "kind": "enum-select", "label": "Status", "optionsFrom": "ActivityStatus and activity context; synthetic prototype subset" },
+        { "id": "activity-asset", "kind": "relationship-select", "label": "Related asset", "optionsFrom": "Synthetic local property and asset records" },
+        { "id": "activity-negotiator", "kind": "text", "label": "Negotiator (synthetic)" },
+        { "id": "save-activity", "kind": "submit", "label": "Save" },
+        { "id": "cancel-activity", "kind": "button", "label": "Cancel" }
+      ],
+      "actions": [
+        { "id": "validate-activity-prototype", "trigger": "Require an activity name, type, service line, status, and related local asset." },
+        { "id": "save-activity-prototype", "trigger": "Write the representative activity record to browser-local SQLite; do not call the production API." },
+        { "id": "edit-activity-prototype", "trigger": "Load a selected local activity into the representative form." }
+      ],
+      "conditions": [
+        { "id": "activity-form-context", "rule": "Production fields, required values, and available statuses vary by service line, activity type, asset, and runtime configuration; the prototype intentionally covers a small subset." },
+        { "id": "activity-status-validation", "rule": "Prototype status options are illustrative only and do not implement production transition or eligibility validation." }
+      ],
+      "operations": [
+        { "operationId": "CreateActivity", "method": "POST", "path": "/activities", "requestSchema": "KnightFrank.Antares.Domain.Activity.Commands.CreateActivityCommand", "purpose": "Source operation; prototype saves locally and does not send this request." }
+      ],
+      "transitions": [
+        { "from": "editing", "event": "Submit valid representative form", "to": "saving" },
+        { "from": "saving", "event": "Local write succeeds", "to": "saved" },
+        { "from": "saving", "event": "Local write fails", "to": "error" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Representative activity values are being entered." },
+        { "id": "saving", "meaning": "The local SQLite write is pending." },
+        { "id": "saved", "meaning": "Synthetic activity data was saved to this browser." },
+        { "id": "error", "meaning": "Show the local save error and preserve form values." }
+      ],
+      "portabilityFixture": {
+        "activityTypes": [
+          { "id": "Assignment", "label": "Assignment" },
+          { "id": "OpenMarketLetting", "label": "Open market letting" },
+          { "id": "FreeholdSale", "label": "Freehold sale" },
+          { "id": "RentReview", "label": "Rent review" }
+        ],
+        "serviceLines": [
+          { "id": "ResidentialSales", "label": "Residential Sales (synthetic context)" },
+          { "id": "ResidentialLettings", "label": "Residential Lettings (synthetic context)" },
+          { "id": "CommercialAgency", "label": "Commercial Agency (synthetic context)" },
+          { "id": "CapitalMarkets", "label": "Capital Markets (synthetic context)" }
+        ],
+        "statuses": [
+          { "id": "PreAppraisal", "label": "Pre-appraisal" },
+          { "id": "ForSaleOnMarket", "label": "For sale on market" },
+          { "id": "ToLetOnMarket", "label": "To let on market" },
+          { "id": "UnderOfferOnMarket", "label": "Under offer on market" },
+          { "id": "Reserved", "label": "Reserved" },
+          { "id": "Exchanged", "label": "Exchanged" },
+          { "id": "Completed", "label": "Completed" },
+          { "id": "Let", "label": "Let" },
+          { "id": "NotSelling", "label": "Not selling" },
+          { "id": "Withdrawn", "label": "Withdrawn" }
+        ],
+        "requiredFields": ["activityName", "activityType", "serviceLine", "status", "propertyId"]
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/activity/activity.module.ts and activity add/edit routes" },
+        { "kind": "source", "source": "KnightFrank.hub/src/KnightFrank.Antares.Api/Controllers/ActivitiesController.cs" },
+        { "kind": "source", "source": "KnightFrank.hub/src/KnightFrank.Antares.Common/Enums/ActivityType.cs and GenerateEnumTypeItems.cs" },
+        { "kind": "prototype", "source": "Create route and reduced field set are prototype-only; production add/edit is contextual." }
       ]
     }
   ],
