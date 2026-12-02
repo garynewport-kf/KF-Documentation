@@ -10,10 +10,12 @@ and Create Contact routes, along with Company Search, duplicate check, and
 create. The Properties menu also provides Search, pre-create duplicate check,
 and Create flows. The Activities menu provides Search and a representative
 Create/Edit form. The Requirements menu offers Search, saved searches,
-representative Create/Edit, and a local status summary. Contact, Company, Property, Activity, and Requirement response/lookup
+representative Create/Edit, and a local status summary. The Tenancies menu
+offers Search, saved searches, and a local summary, with a prototype-only
+create action and simplified view/edit screens. Contact, Company, Property, Activity, Requirement, and Tenancy response/lookup
 scenarios are synthetic fixtures; the proof is not a replacement GUI and does
 not persist real business data. Synthetic contacts, companies, properties,
-activities, requirements, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
+activities, requirements, tenancies, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
 browser. Create/update operations and dashboard layout changes persist locally
 in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
@@ -45,9 +47,16 @@ create/edit form saves local rows. Reports is an illustrative status count,
 not the production reporting interface. Reset removes saved searches and
 restores the synthetic requirements.
 
+Tenancy Search filters synthetic local rows by text and illustrative demo phase;
+criteria can be saved, reopened, and deleted locally. A prototype-only search
+action creates a row, and results open a simplified detail and edit screen.
+Reports counts rows by demo phase rather than providing production reports.
+Demo phases are not production statuses, and the form does not implement
+progression, renewal, termination, compliance, or integrations.
+
 ### Declarative forms
 
-The Activity and Requirement search and create/edit forms are contract-driven.
+The Activity, Requirement, and Tenancy search and create/edit forms are contract-driven.
 Their `prototypeForm` definitions contain a JSON Schema for the form data and
 a separate layout with fields, option-source names, and named actions. A
 shared renderer builds the controls and buttons and validates on submission;
@@ -68,7 +77,7 @@ the contract structure; it is not loaded by the prototype at runtime.
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 19 referenced operation IDs
+  parses with 856 paths and 953 operations; all 22 referenced operation IDs
   resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
@@ -92,6 +101,12 @@ the contract structure; it is not loaded by the prototype at runtime.
   Activity checks exercised local SearchActivities data/empty/error results,
   text and status filters, create and edit saves, browser persistence, and
   reset to seeded rows.
+  Tenancy checks exercised menu entries, local text/phase search and empty
+  results, date validation, create/view/edit, reload persistence, saved search
+  save/open/delete, local report counts, reset, and a 390px viewport. The
+  database test covers upgrading a version-3 snapshot with existing edits and
+  saved requirements criteria, and tenancy write, filter, and reset behavior:
+  `node --test Vault\projects\Hub\GUI\tests\tenancy-database.test.cjs`.
   The declarative Activity forms were also checked for contract-driven labels,
   actions and length constraints, invalid names and enum values, and visible
   rejection of unsupported schema keywords and invalid patterns. The data
@@ -141,6 +156,11 @@ the contract structure; it is not loaded by the prototype at runtime.
   choices are illustrative; production options and validation vary by context,
   including CDD and status transitions. The summary neither calls nor
   reproduces production reports.
+- Tenancy Search, saved criteria, view, create/update, and demo phase summary
+  use local SQLite only. Parties and properties are text fixtures, not linked
+  business entities; requiredness, dates, amounts, and phases are illustrative.
+  No production tenancy status, lease, compliance, progression, renewal,
+  termination, or reporting behavior is claimed.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -156,7 +176,7 @@ the contract structure; it is not loaded by the prototype at runtime.
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
-  Activity and Requirement Search and Create flows. Property lookups, map/geocoding, full
+  Activity, Requirement, and Tenancy Search and Create flows. Property lookups, map/geocoding, full
   conditional property/activity schemas, and API responses remain runtime
   dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local

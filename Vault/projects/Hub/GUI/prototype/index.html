@@ -234,6 +234,18 @@
       let requirementErrorMessage = "";
       let requirementSaveMode = "created";
       let requirementSavedSearchError = "";
+      let tenancyCriteria = { searchText: "", phase: "all" };
+      let tenancySearchState = "idle";
+      let tenancySearchResults = [];
+      let tenancySearchError = "";
+      let tenancySearchName = "";
+      let tenancySearchMessage = "";
+      let tenancySavedSearchError = "";
+      let tenancyDraft = createTenancyDraft();
+      let tenancyFormState = "editing";
+      let tenancyFormError = "";
+      let tenancySaveMode = "created";
+      let selectedTenancyId = null;
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -339,6 +351,11 @@
           "requirement-create": requirementState === "saved" ? `Requirement ${requirementSaveMode}` : requirementDraft.id ? "Edit requirement" : "Create requirement",
           "requirement-saved-searches": "Saved requirement searches",
           "requirement-reports": "Requirement reports",
+          "tenancy-search": "Tenancy search",
+          "tenancy-saved-searches": "Saved tenancy searches",
+          "tenancy-form": tenancyFormState === "saved" ? `Tenancy ${tenancySaveMode}` : tenancyDraft.id ? "Edit demo tenancy" : "Create demo tenancy",
+          "tenancy-view": "Tenancy details",
+          "tenancy-reports": "Tenancy reports",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -360,12 +377,14 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (["activity-search", "activity-create", "requirement-search", "requirement-create"].includes(activePage)) {
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form"].includes(activePage)) {
           try {
             if (activePage === "activity-search") renderActivitySearch(page);
             else if (activePage === "activity-create") renderActivityAdd(page);
             else if (activePage === "requirement-search") renderRequirementSearch(page);
-            else renderRequirementAdd(page);
+            else if (activePage === "requirement-create") renderRequirementAdd(page);
+            else if (activePage === "tenancy-search") renderTenancySearch(page);
+            else renderTenancyForm(page);
           } catch (error) {
             if (!(error instanceof PrototypeFormError)) throw error;
             setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
@@ -373,6 +392,9 @@
         }
         else if (activePage === "requirement-saved-searches") renderRequirementSavedSearches();
         else if (activePage === "requirement-reports") renderRequirementReports();
+        else if (activePage === "tenancy-saved-searches") renderTenancySavedSearches();
+        else if (activePage === "tenancy-view") renderTenancyView();
+        else if (activePage === "tenancy-reports") renderTenancyReports();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -388,7 +410,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -474,7 +496,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -1460,6 +1482,231 @@
           rows.forEach(row => panel.append(element("p", `${requirementLabel(requirementFixture().statuses, row.status)}: ${row.count}`)));
         } catch (error) {
           setStatus(panel, `Could not load local requirement summary: ${error.message}`, "error");
+        }
+        panel.append(button("Refresh summary", "secondary-button", render));
+        content.append(panel);
+      }
+
+      function tenancyPhases() {
+        return contract.pageContracts.find(item => item.id === "tenancy-form").portabilityFixture.phases;
+      }
+
+      function tenancyPhaseLabel(phase) {
+        return tenancyPhases().find(item => item.id === phase)?.label || phase;
+      }
+
+      function renderTenancySearch(page) {
+        content.append(renderContractForm(page.prototypeForm, tenancyCriteria, {
+          searchPhases: [{ id: "all", label: "All demo phases" }, ...tenancyPhases()],
+        }, {
+          search: runTenancySearch,
+          create: () => navigateTo("tenancy-form"),
+        }));
+        const results = section("Tenancy search results", "card");
+        if (tenancySearchState === "idle") {
+          results.append(element("p", "Search synthetic tenancies in browser-local SQLite."));
+        } else if (tenancySearchState === "error") {
+          setStatus(results, tenancySearchError, "error");
+        } else if (tenancySearchState === "empty") {
+          results.append(element("p", "No local demo tenancies matched these criteria."));
+        } else {
+          results.append(element("p", `${tenancySearchResults.length} local result${tenancySearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          tenancySearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.property));
+            summary.append(element("span", `Tenant: ${item.tenant} · Landlord: ${item.landlord || "Not specified"}`));
+            summary.append(element("span", `${item.referenceCode} · Demo phase: ${tenancyPhaseLabel(item.phase)}`));
+            row.append(summary, button("View tenancy", "secondary-button", () => navigateTo("tenancy-view", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+
+        const saved = section("Save these search criteria", "card");
+        const form = element("form");
+        const name = appendTextField(form, "tenancy-search-name", "Saved search name", {
+          required: true, maxLength: 100, value: tenancySearchName,
+          onInput: value => { tenancySearchName = value; name.setCustomValidity(""); },
+        });
+        const save = element("button", "Save search", "secondary-button");
+        save.type = "submit";
+        form.append(save);
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          name.setCustomValidity(tenancySearchName.trim() ? "" : "Enter a search name.");
+          if (!form.reportValidity()) return;
+          save.disabled = true;
+          try {
+            await localDatabase.saveTenancySearch(tenancySearchName, { ...tenancyCriteria });
+            tenancySearchName = "";
+            tenancySearchMessage = "Search saved in local SQLite.";
+          } catch (error) {
+            tenancySearchMessage = `Could not save search: ${error.message}`;
+            if (activePage !== "tenancy-search") showDatabaseError(tenancySearchMessage);
+          }
+          if (activePage === "tenancy-search") render();
+        });
+        saved.append(form);
+        if (tenancySearchMessage) setStatus(saved, tenancySearchMessage, tenancySearchMessage.startsWith("Could not") ? "error" : "info");
+        content.append(saved);
+      }
+
+      function runTenancySearch() {
+        try {
+          tenancySearchResults = localDatabase.tenancyRows(tenancyCriteria);
+          tenancySearchState = tenancySearchResults.length ? "data" : "empty";
+          tenancySearchError = "";
+        } catch (error) {
+          tenancySearchState = "error";
+          tenancySearchError = `Local SQLite tenancy search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function createTenancyDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          property: details.property || "",
+          tenant: details.tenant || "",
+          landlord: details.landlord || "",
+          startDate: details.startDate || "",
+          endDate: details.endDate || "",
+          rent: details.rent || "",
+          phase: details.phase || "",
+        };
+      }
+
+      function renderTenancyForm(page) {
+        if (tenancyFormState === "saved") {
+          const panel = section("Local SQLite save result", "card");
+          panel.append(element("p", `Demo tenancy ${tenancySaveMode} in local SQLite. The change is saved in this browser.`));
+          panel.append(button("View this tenancy", "secondary-button", () => navigateTo("tenancy-view", tenancyDraft)));
+          panel.append(button("Edit this tenancy", "secondary-button", () => navigateTo("tenancy-form", tenancyDraft)));
+          panel.append(button("Create another demo tenancy", "secondary-button", () => navigateTo("tenancy-form")));
+          panel.append(button("Return to Tenancy Search", "secondary-button", () => navigateTo("tenancy-search")));
+          content.append(panel);
+          return;
+        }
+        content.append(renderContractForm(page.prototypeForm, tenancyDraft, { phases: tenancyPhases() }, {
+          cancel: () => tenancyDraft.id ? navigateTo("tenancy-view", tenancyDraft) : navigateTo("tenancy-search"),
+          save: submitTenancyForm,
+        }, { isEdit: Boolean(tenancyDraft.id), busy: tenancyFormState === "saving" }));
+        if (tenancyFormState === "error") setStatus(content, tenancyFormError, "error");
+        if (tenancyFormState === "saving") setStatus(content, "Saving the demo tenancy to local SQLite…");
+      }
+
+      function showDatabaseError(message) {
+        const status = document.querySelector("#database-status");
+        status.dataset.state = "error";
+        status.textContent = message;
+      }
+
+      async function submitTenancyForm() {
+        const isValidDate = value => {
+          if (!value) return true;
+          const date = new Date(`${value}T00:00:00Z`);
+          return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+        };
+        if (!isValidDate(tenancyDraft.startDate) || !isValidDate(tenancyDraft.endDate) ||
+            (tenancyDraft.startDate && tenancyDraft.endDate && tenancyDraft.startDate > tenancyDraft.endDate)) {
+          tenancyFormState = "error";
+          tenancyFormError = "Enter valid dates in YYYY-MM-DD format; the end date must not precede the start date.";
+          render();
+          return;
+        }
+        const draft = tenancyDraft;
+        const mode = draft.id ? "updated" : "created";
+        tenancyFormState = "saving";
+        tenancyFormError = "";
+        render();
+        try {
+          draft.id = await localDatabase.saveTenancy(draft);
+          refreshDatabaseStatus(`Demo tenancy ${mode} in local SQLite.`);
+          if (tenancyDraft !== draft) return;
+          tenancySaveMode = mode;
+          tenancyFormState = "saved";
+        } catch (error) {
+          if (tenancyDraft !== draft || activePage !== "tenancy-form") {
+            showDatabaseError(`Local SQLite tenancy save failed: ${error.message}`);
+          }
+          if (tenancyDraft !== draft) return;
+          tenancyFormState = "error";
+          tenancyFormError = `Local SQLite tenancy save failed: ${error.message}`;
+        }
+        if (activePage === "tenancy-form") render();
+      }
+
+      function renderTenancyView() {
+        const panel = section("Local tenancy details", "card");
+        try {
+          const item = localDatabase.tenancyRows().find(row => row.id === selectedTenancyId);
+          if (!item) throw new Error("The demo tenancy no longer exists in the local database.");
+          panel.append(element("p", "Synthetic details only. Progression, renewal, termination and compliance are not implemented.", "muted"));
+          [
+            ["Reference", item.referenceCode], ["Property", item.property], ["Tenant", item.tenant],
+            ["Landlord", item.landlord || "Not specified"], ["Start date", item.startDate || "Not specified"],
+            ["End date", item.endDate || "Not specified"], ["Rent", item.rent || "Not specified"],
+            ["Demo phase", tenancyPhaseLabel(item.phase)],
+          ].forEach(([label, value]) => panel.append(element("p", `${label}: ${value}`)));
+          panel.append(button("Edit tenancy", "secondary-button", () => navigateTo("tenancy-form", item)));
+        } catch (error) {
+          setStatus(panel, `Could not load local tenancy: ${error.message}`, "error");
+        }
+        panel.append(button("Return to Tenancy Search", "secondary-button", () => navigateTo("tenancy-search")));
+        content.append(panel);
+      }
+
+      function renderTenancySavedSearches() {
+        const panel = section("Locally saved searches", "card");
+        try {
+          const searches = localDatabase.tenancySavedSearches();
+          if (!searches.length) panel.append(element("p", "No saved tenancy searches in this browser."));
+          searches.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.name));
+            summary.append(element("span", `Query: ${item.searchText || "Any"} · Demo phase: ${item.phase === "all" ? "All" : tenancyPhaseLabel(item.phase)}`));
+            row.append(summary, button("Open search", "primary-button", () => {
+              tenancyCriteria = { searchText: item.searchText, phase: item.phase };
+              activePage = "tenancy-search";
+              runTenancySearch();
+            }));
+            const remove = button("Delete search", "secondary-button", async () => {
+              if (!window.confirm(`Delete saved search "${item.name}" from this browser?`)) return;
+              remove.disabled = true;
+              try {
+                await localDatabase.deleteTenancySearch(item.id);
+                tenancySavedSearchError = "";
+              } catch (error) {
+                tenancySavedSearchError = `Could not delete saved search: ${error.message}`;
+                if (activePage !== "tenancy-saved-searches") showDatabaseError(tenancySavedSearchError);
+              }
+              if (activePage === "tenancy-saved-searches") render();
+            });
+            row.append(remove);
+            panel.append(row);
+          });
+        } catch (error) {
+          tenancySavedSearchError = `Could not load saved searches: ${error.message}`;
+        }
+        panel.append(button("Go to Tenancy Search", "secondary-button", () => navigateTo("tenancy-search")));
+        if (tenancySavedSearchError) setStatus(panel, tenancySavedSearchError, "error");
+        content.append(panel);
+      }
+
+      function renderTenancyReports() {
+        const panel = section("Local demo phase summary", "card");
+        panel.append(element("p", "Prototype-only counts of browser-local synthetic tenancies by demo phase. This is not a production report or status.", "muted"));
+        try {
+          const rows = localDatabase.tenancyReport();
+          if (!rows.length) panel.append(element("p", "No local demo tenancies."));
+          rows.forEach(row => panel.append(element("p", `${tenancyPhaseLabel(row.phase)}: ${row.count}`)));
+        } catch (error) {
+          setStatus(panel, `Could not load local tenancy summary: ${error.message}`, "error");
         }
         panel.append(button("Refresh summary", "secondary-button", render));
         content.append(panel);
@@ -2939,10 +3186,21 @@
           requirementErrorMessage = "";
         }
         if (pageId === "requirement-saved-searches") requirementSavedSearchError = "";
+        if (pageId === "tenancy-form") {
+          tenancyDraft = createTenancyDraft(candidate || {});
+          tenancyFormState = "editing";
+          tenancyFormError = "";
+        }
+        if (pageId === "tenancy-view") selectedTenancyId = candidate ? candidate.id : null;
+        if (pageId === "tenancy-saved-searches") tenancySavedSearchError = "";
         activePage = pageId;
         editing = false;
         if (pageId === "requirement-search" && requirementSearchState !== "idle") {
           runRequirementSearch();
+          return;
+        }
+        if (pageId === "tenancy-search" && tenancySearchState !== "idle") {
+          runTenancySearch();
           return;
         }
         render();

@@ -1,0 +1,105 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const prototype = path.join(__dirname, "..", "prototype");
+const vendor = path.join(prototype, "vendor", "sql.js");
+const initSqlJs = require(path.join(vendor, "sql-wasm.js"));
+
+function createHarness() {
+  let snapshot;
+  const storage = {
+    createObjectStore() {},
+    transaction() {
+      const transaction = {
+        objectStore() {
+          return {
+            get() {
+              const request = {};
+              queueMicrotask(() => { request.result = snapshot; request.onsuccess(); });
+              return request;
+            },
+            put(value) {
+              snapshot = value;
+              queueMicrotask(() => transaction.oncomplete());
+            },
+          };
+        },
+      };
+      return transaction;
+    },
+  };
+  const window = {
+    indexedDB: {
+      open() {
+        const request = {};
+        queueMicrotask(() => {
+          request.result = storage;
+          request.onupgradeneeded();
+          request.onsuccess();
+        });
+        return request;
+      },
+    },
+    location: { href: "http://localhost/prototype/index.html" },
+    initSqlJs: () => initSqlJs({ locateFile: filename => path.join(vendor, filename) }),
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(prototype, "database.js"), "utf8"), {
+    window, URL, Uint8Array, Date, Promise, console,
+  });
+  return {
+    initialize: () => window.HubPrototypeDatabase.initialize(),
+    sql: () => window.initSqlJs(),
+    snapshot: () => snapshot,
+    setSnapshot: value => { snapshot = value; },
+  };
+}
+
+test("v3 migration preserves existing records and saved searches", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  await db.saveRequirementSearch("Existing", { searchText: "sample", type: "all", status: "all" });
+  const SQL = await harness.sql();
+  const previous = new SQL.Database(new Uint8Array(harness.snapshot()));
+  previous.run(`
+    UPDATE contacts SET first_name = 'MigrationSentinel' WHERE id = 1;
+    UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE tenancy_saved_searches;
+    DROP TABLE tenancies;
+    PRAGMA user_version = 3;
+  `);
+  harness.setSnapshot(previous.export().buffer);
+  previous.close();
+
+  db = await harness.initialize();
+  assert.equal(db.getCounts().tenancies, 3);
+  assert.equal(db.contactRows("MigrationSentinel").length, 1);
+  assert.equal(db.requirementRows({ searchText: "RequirementSentinel" }).length, 1);
+  assert.equal(db.requirementSavedSearches().length, 1);
+});
+
+test("tenancy edits and saved searches persist, and reset restores seeds", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  const draft = {
+    property: "Demo property", tenant: "Example tenant", landlord: "",
+    startDate: "2026-01-01", endDate: "2026-12-31", rent: "1000", phase: "current",
+  };
+  draft.id = await db.saveTenancy(draft);
+  draft.property = "Updated property";
+  await db.saveTenancy(draft);
+  await db.saveTenancySearch("Example", { searchText: "Updated", phase: "current" });
+
+  db = await harness.initialize();
+  assert.equal(db.tenancyRows({ searchText: "Updated", phase: "current" }).length, 1);
+  assert.equal(db.tenancyRows({ searchText: "Updated", phase: "ended" }).length, 0);
+  assert.equal(db.tenancySavedSearches().length, 1);
+  await db.deleteTenancySearch(db.tenancySavedSearches()[0].id);
+  assert.equal(db.tenancySavedSearches().length, 0);
+  await db.saveTenancySearch("Reset", { searchText: "", phase: "all" });
+  await db.reset();
+  assert.equal(db.getCounts().tenancies, 3);
+  assert.equal(db.tenancySavedSearches().length, 0);
+});

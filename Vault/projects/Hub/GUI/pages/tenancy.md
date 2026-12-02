@@ -12,6 +12,11 @@ and [tenancy reports](Screenshots/Screenshot_Tenancies_Reports.jpeg).
 
 The tenancy menu exposes Search, Saved Searches, and Reports.
 
+The [static portability prototype](../non-angular-portability-proof.md) mirrors
+these menu entries using synthetic local data. It additionally offers a
+prototype-only create action from Search, plus simplified view/edit and saved
+search screens. Its phase summary is not the production Reports screen.
+
 ## Search page
 
 The tenancy search provides criteria, paging, result navigation, saved

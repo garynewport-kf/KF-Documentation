@@ -420,6 +420,66 @@
     return selectRows("SELECT status, COUNT(*) AS count FROM requirements GROUP BY status ORDER BY status");
   }
 
+  function tenancyRows({ searchText = "", phase = "all" } = {}) {
+    const text = searchText.trim();
+    return selectRows(
+      `SELECT id, reference_code AS referenceCode, property, tenant, landlord, start_date AS startDate,
+              end_date AS endDate, rent, phase, details_json AS detailsJson
+       FROM tenancies
+       WHERE (? = '' OR LOWER(reference_code || ' ' || property || ' ' || tenant || ' ' || landlord) LIKE ?)
+         AND (? = 'all' OR phase = ?)
+       ORDER BY property COLLATE NOCASE, id`,
+      [text, `%${text.toLowerCase()}%`, phase, phase],
+    );
+  }
+
+  function saveTenancy(draft) {
+    const now = new Date().toISOString();
+    const values = [draft.property.trim(), draft.tenant.trim(), draft.landlord.trim(), draft.startDate.trim(),
+      draft.endDate.trim(), draft.rent.trim(), draft.phase, JSON.stringify(draft), now];
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE tenancies SET property = ?, tenant = ?, landlord = ?, start_date = ?, end_date = ?,
+           rent = ?, phase = ?, details_json = ?, updated_at = ? WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The tenancy no longer exists in the local database.");
+        return draft.id;
+      }
+      const nextId = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM tenancies").nextId;
+      sql.run(
+        `INSERT INTO tenancies (reference_code, property, tenant, landlord, start_date, end_date, rent,
+                                phase, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-T-${String(nextId).padStart(3, "0")}`, ...values.slice(0, 8), now, now],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
+  function tenancySavedSearches() {
+    return selectRows("SELECT id, name, search_text AS searchText, phase FROM tenancy_saved_searches ORDER BY name COLLATE NOCASE, id");
+  }
+
+  function saveTenancySearch(name, criteria) {
+    return runTransaction(() => {
+      sql.run("INSERT INTO tenancy_saved_searches (name, search_text, phase) VALUES (?, ?, ?)",
+        [name.trim(), criteria.searchText, criteria.phase]);
+    });
+  }
+
+  function deleteTenancySearch(id) {
+    return runTransaction(() => {
+      sql.run("DELETE FROM tenancy_saved_searches WHERE id = ?", [id]);
+      if (sql.getRowsModified() !== 1) throw new Error("The saved search no longer exists in the local database.");
+    });
+  }
+
+  function tenancyReport() {
+    return selectRows("SELECT phase, COUNT(*) AS count FROM tenancies GROUP BY phase ORDER BY phase");
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -458,8 +518,26 @@
               (SELECT COUNT(*) FROM companies) AS companies,
               (SELECT COUNT(*) FROM properties) AS properties,
               (SELECT COUNT(*) FROM activities) AS activities,
-              (SELECT COUNT(*) FROM requirements) AS requirements`,
+              (SELECT COUNT(*) FROM requirements) AS requirements,
+              (SELECT COUNT(*) FROM tenancies) AS tenancies`,
     );
+  }
+
+  function seedTenancies() {
+    const timestamp = "2026-01-15T12:00:00.000Z";
+    [
+      { property: "1 Example Street", tenant: "Alex Example", landlord: "Sample Homes Ltd", startDate: "2026-01-01", endDate: "2026-12-31", rent: "1800", phase: "current" },
+      { property: "2 Sample Road", tenant: "Jamie Sample", landlord: "Demo Estates Ltd", startDate: "2027-01-01", endDate: "2027-12-31", rent: "2200", phase: "preparation" },
+      { property: "3 Demo Lane", tenant: "Morgan Demo", landlord: "Example Owner", startDate: "2024-01-01", endDate: "2024-12-31", rent: "1500", phase: "ended" },
+    ].forEach((item, index) => {
+      sql.run(
+        `INSERT INTO tenancies (reference_code, property, tenant, landlord, start_date, end_date, rent,
+                                phase, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-T-${String(index + 1).padStart(3, "0")}`, item.property, item.tenant, item.landlord,
+          item.startDate, item.endDate, item.rent, item.phase, JSON.stringify(item), timestamp, timestamp],
+      );
+    });
   }
 
   function seedRequirements() {
@@ -852,6 +930,47 @@
       }
     }
 
+    if (version < 4) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE tenancies (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            property TEXT NOT NULL,
+            tenant TEXT NOT NULL,
+            landlord TEXT NOT NULL DEFAULT '',
+            start_date TEXT NOT NULL DEFAULT '',
+            end_date TEXT NOT NULL DEFAULT '',
+            rent TEXT NOT NULL DEFAULT '',
+            phase TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX tenancies_phase_idx ON tenancies(phase);
+          CREATE TABLE tenancy_saved_searches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            search_text TEXT NOT NULL,
+            phase TEXT NOT NULL
+          );
+        `);
+        seedTenancies();
+        sql.run("PRAGMA user_version = 4");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -870,6 +989,12 @@
       saveRequirementSearch,
       deleteRequirementSearch,
       requirementReport,
+      tenancyRows,
+      saveTenancy,
+      tenancySavedSearches,
+      saveTenancySearch,
+      deleteTenancySearch,
+      tenancyReport,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -882,12 +1007,15 @@
         sql.run("DELETE FROM activities");
         sql.run("DELETE FROM requirements");
         sql.run("DELETE FROM requirement_saved_searches");
+        sql.run("DELETE FROM tenancies");
+        sql.run("DELETE FROM tenancy_saved_searches");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
         seedRows();
         seedActivities();
         seedRequirements();
+        seedTenancies();
       }),
     });
   }

@@ -144,9 +144,11 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   screens in a non-Angular framework using only the documented contract. Record
   any assumptions or missing inputs and update the contract. **A vanilla
   HTML/CSS/JavaScript proof consumes the v1 contract and now exercises
-  Dashboard, Contact, Company, Property, and Activity search, duplicate checks,
-  create/update, and dashboard settings using synthetic SQLite data persisted
-  in IndexedDB. Browser validation includes reload and reset; see
+  Dashboard, Contact, Company, Property, Activity, Requirement, and Tenancy
+  representative search and create/update flows, alongside applicable
+  duplicate checks, saved criteria, and dashboard settings using synthetic
+  SQLite data persisted in IndexedDB. Tenancy workflow and report behavior
+  remain illustrative; browser validation includes reload and reset; see
   [portability proof](../GUI/non-angular-portability-proof.md). Product
   approval and P4 comparison remain open.
 - After a replacement prototype exists, complete P4 visual and interaction

@@ -27,6 +27,11 @@
     { "id": "building", "path": "/building", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "estate", "path": "/estate", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "tenancy", "path": "/tenancy", "access": "authenticated", "contractRef": "../pages/tenancy.md", "coverage": "source-derived" },
+    { "id": "tenancy-search", "path": "/tenancy/search", "access": "authenticated", "contractRef": "../pages/tenancy.md#search-page", "coverage": "source-derived" },
+    { "id": "tenancy-saved-searches", "path": "/tenancy/savedSearches", "access": "authenticated", "contractRef": "../pages/tenancy.md#routes-and-entry-points", "coverage": "source-derived" },
+    { "id": "tenancy-view", "path": "/tenancy/view/:tenancyId", "access": "authenticated", "contractRef": "../pages/tenancy.md#view-and-progression", "coverage": "source-derived" },
+    { "id": "tenancy-form", "path": "/prototype/tenancy/form", "access": "prototype-only", "contractRef": "../pages/tenancy.md#addedit-page", "coverage": "prototype-only; production edit uses /tenancy/edit/:tenancyId" },
+    { "id": "tenancy-reports", "path": "/prototype/tenancy/reports", "access": "prototype-only", "contractRef": "../pages/tenancy.md#routes-and-entry-points", "coverage": "prototype-only; production menu uses /report?groupCode=Tenancy" },
     { "id": "phase", "path": "/phase", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "pitch", "path": "/pitch", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
     { "id": "instruction", "path": "/instruction", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
@@ -94,6 +99,16 @@
         { "id": "requirement-saved-searches", "label": "Saved Searches", "pageId": "requirement-saved-searches" },
         { "id": "requirement-create", "label": "Create", "pageId": "requirement-create" },
         { "id": "requirement-reports", "label": "Reports", "pageId": "requirement-reports" }
+      ]
+    },
+    {
+      "id": "tenancies",
+      "kind": "group",
+      "label": "Tenancies",
+      "items": [
+        { "id": "tenancy-search", "label": "Search", "pageId": "tenancy-search" },
+        { "id": "tenancy-saved-searches", "label": "Saved Searches", "pageId": "tenancy-saved-searches" },
+        { "id": "tenancy-reports", "label": "Reports", "pageId": "tenancy-reports" }
       ]
     }
   ],
@@ -1249,6 +1264,105 @@
       "actions": [{ "id": "refresh-requirement-report", "trigger": "Recompute local SQLite counts." }],
       "states": [{ "id": "data", "meaning": "Local synthetic counts." }, { "id": "empty", "meaning": "No local requirements." }, { "id": "error", "meaning": "Show local query failure." }],
       "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/layout/components/main-menu/main-menu.schema.ts; production menu opens /report with groupCode Requirement." }, { "kind": "prototype", "source": "A local status summary is illustrative and does not reproduce the production reports page." }]
+    },
+    {
+      "id": "tenancy-search",
+      "route": "/tenancy/search",
+      "contractRef": "../pages/tenancy.md#search-page",
+      "regions": [{ "id": "tenancy-search-form", "role": "search", "summary": "Search local synthetic tenancies by property, parties, reference, or demo phase." }],
+      "controls": [{ "id": "tenancy-search-query", "kind": "search", "label": "Property, party, or reference" }],
+      "actions": [{ "id": "search-tenancies", "operationId": "SearchTenancy", "trigger": "Search local synthetic rows." }],
+      "operations": [{ "operationId": "SearchTenancy", "method": "POST", "path": "/tenancies/search" }],
+      "states": [{ "id": "idle", "meaning": "Awaiting search." }, { "id": "data", "meaning": "Local matches." }, { "id": "empty", "meaning": "No local matches." }, { "id": "error", "meaning": "Local query failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": { "searchText": { "type": "string" }, "phase": { "type": "string" } },
+          "required": ["searchText", "phase"]
+        },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [
+            { "id": "tenancy-search-query", "property": "searchText", "label": "Property, party, or reference", "widget": "search" },
+            { "id": "tenancy-search-phase", "property": "phase", "label": "Demo phase", "widget": "select", "optionsSource": "searchPhases" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search tenancies", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create demo tenancy", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/tenancy/tenancy.module.ts" }, { "kind": "prototype", "source": "Criteria and create entry are illustrative local prototype behavior." }]
+    },
+    {
+      "id": "tenancy-form",
+      "route": "/prototype/tenancy/form",
+      "contractRef": "../pages/tenancy.md#addedit-page",
+      "regions": [{ "id": "tenancy-form", "role": "form", "summary": "Representative local property, parties, lease dates and rent." }],
+      "controls": [{ "id": "tenancy-property", "kind": "text", "label": "Property" }],
+      "actions": [{ "id": "save-tenancy", "trigger": "Save local synthetic data only." }],
+      "operations": [{ "operationId": "CreateTenancy", "method": "POST", "path": "/tenancies" }, { "operationId": "UpdateTenancy", "method": "PUT", "path": "/tenancies" }],
+      "states": [{ "id": "editing", "meaning": "Enter synthetic values." }, { "id": "saving", "meaning": "Local write pending." }, { "id": "saved", "meaning": "Local record saved." }, { "id": "error", "meaning": "Show local write failure." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "property": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "tenant": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "landlord": { "type": "string", "maxLength": 250 },
+            "startDate": { "type": "string", "pattern": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+            "endDate": { "type": "string", "pattern": "^(?:[0-9]{4}-[0-9]{2}-[0-9]{2})?$" },
+            "rent": { "type": "string", "pattern": "^(?:[0-9]+(?:\\.[0-9]{1,2})?)?$" },
+            "phase": { "type": "string", "enum": ["preparation", "current", "ended"] }
+          },
+          "required": ["property", "tenant", "phase"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Representative tenancy details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "Prototype-only fields and demo phases. This does not implement production lease validation, progression, renewal, termination, compliance or integrations.",
+          "fields": [
+            { "id": "tenancy-property", "property": "property", "label": "Property (synthetic text)", "widget": "text" },
+            { "id": "tenancy-tenant", "property": "tenant", "label": "Tenant (synthetic text)", "widget": "text" },
+            { "id": "tenancy-landlord", "property": "landlord", "label": "Landlord (synthetic text)", "widget": "text" },
+            { "id": "tenancy-start", "property": "startDate", "label": "Start date (YYYY-MM-DD)", "widget": "text" },
+            { "id": "tenancy-end", "property": "endDate", "label": "End date (YYYY-MM-DD)", "widget": "text" },
+            { "id": "tenancy-rent", "property": "rent", "label": "Rent (illustrative amount)", "widget": "text" },
+            { "id": "tenancy-phase", "property": "phase", "label": "Demo phase (not a production status)", "widget": "select", "optionsSource": "phases" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save demo tenancy", "editLabel": "Update demo tenancy", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
+      "portabilityFixture": { "phases": [{ "id": "preparation", "label": "In preparation" }, { "id": "current", "label": "Current" }, { "id": "ended", "label": "Ended" }] },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/tenancy/tenancy-edit/tenancy-edit.component.html" }, { "kind": "prototype", "source": "The reduced form and demo phases do not represent production validation or workflow states." }]
+    },
+    {
+      "id": "tenancy-view", "route": "/tenancy/view/:tenancyId", "contractRef": "../pages/tenancy.md#view-and-progression",
+      "regions": [{ "id": "tenancy-details", "role": "region", "summary": "View a synthetic local tenancy." }],
+      "controls": [{ "id": "tenancy-details", "kind": "list", "label": "Tenancy details" }],
+      "actions": [{ "id": "edit-tenancy", "trigger": "Edit a local synthetic tenancy." }],
+      "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record could not be loaded." }],
+      "evidence": [{ "kind": "prototype", "source": "Simplified detail without production progression or compliance workflows." }]
+    },
+    {
+      "id": "tenancy-saved-searches", "route": "/tenancy/savedSearches", "contractRef": "../pages/tenancy.md#routes-and-entry-points",
+      "regions": [{ "id": "tenancy-saved-searches", "role": "region", "summary": "Open or remove locally saved search criteria." }],
+      "controls": [{ "id": "saved-tenancy-searches", "kind": "list", "label": "Saved searches" }],
+      "actions": [{ "id": "open-saved-tenancy-search", "trigger": "Restore and run local criteria." }],
+      "states": [{ "id": "data", "meaning": "Saved local criteria." }, { "id": "empty", "meaning": "No saved criteria." }, { "id": "error", "meaning": "Local storage failed." }],
+      "evidence": [{ "kind": "prototype", "source": "Saved criteria are local, not the production saved-search API." }]
+    },
+    {
+      "id": "tenancy-reports", "route": "/prototype/tenancy/reports", "contractRef": "../pages/tenancy.md#routes-and-entry-points",
+      "regions": [{ "id": "tenancy-report", "role": "region", "summary": "Local count by illustrative demo phase; not a production report." }],
+      "controls": [{ "id": "tenancy-report-summary", "kind": "list", "label": "Local demo phase summary" }],
+      "actions": [{ "id": "refresh-tenancy-report", "trigger": "Recompute local counts." }],
+      "states": [{ "id": "data", "meaning": "Local counts." }, { "id": "empty", "meaning": "No local rows." }, { "id": "error", "meaning": "Local query failed." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/layout/components/main-menu/main-menu.schema.ts; production menu opens /report with groupCode Tenancy." }, { "kind": "prototype", "source": "Local summary does not reproduce production reports." }]
     }
   ],
   "runtimeDependencies": [
