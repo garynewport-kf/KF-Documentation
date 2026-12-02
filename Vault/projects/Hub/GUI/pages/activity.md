@@ -45,6 +45,43 @@ agency, property context, and market. The shared field families are:
 - publication, portals, images, brochures, and marketing;
 - matches, offers, viewings, appointments, and notes.
 
+### Selected add/edit field and runtime reconciliation
+
+The shared form requests Activity metadata with page mode, property type,
+activity type and the current command. If either type is missing it does not
+request configuration, except that a preselected-service-line flow may use
+the first allowed types for the request. This fallback does not itself prove
+those values were applied to the model. During a configuration reload the
+service-line control is temporarily inactive. Reload also clears subtype,
+purpose and area-availability values when their corresponding configuration
+is absent, and may transfer vendors to landlords or vice versa.
+
+Create and update handlers invoke the attribute validator with Create and
+Update metadata respectively. That validator skips fields resolved as
+UI-hidden, API-hidden or read-only. Separate handler and mapper validations
+still apply; metadata alone is not proof of complete enforcement. These are
+selected source observations, not live API or product approval.
+
+| Field or group | Client and resolved metadata | Selected server checks |
+|---|---|---|
+| Property type and Activity type | Both are required in common create/update metadata. The Activity type control uses a context-derived allowed list. On residential lettings update, metadata makes Activity type read-only except for Development or Phase assets and activities originally of Development Pipeline type. | Both handlers check the Activity type and validate a configured Activity type/property type/country definition. For Property, Building, Estate and Phase, the definition check uses the asset country; for other asset types this path uses null. The create base handler also checks that the service line is allowed for the property/activity type pair. Do not assume the same service-line check occurs on update without tracing its other paths. |
+| Agency type | Create metadata defaults to Sole for residential sale, residential letting, commercial, portfolio and lease-advisory mappings. Residential sale allows Sole, Joint, Multiple, ThirdParty and SubAgency; residential letting, commercial and portfolio allow the first four; lease advisory allows Sole and ThirdParty. Development and Phase overview metadata lists Sole, Joint and Multiple but is read-only. On residential-sale update, an existing SubAgency is read-only. The shared form additionally removes SubAgency from residential-sale choices for a MENA user. | The common field uses enum validation and the mapped allowed values when selected for attribute validation. Read-only fields are skipped by that validator, so their metadata choices do not establish server enforcement. Other agency-specific validation remains to be traced. |
+| Agency changes | In the shared form, changing to Sole temporarily saves and clears agents and sub-agents; changing away restores them. It reloads configuration. A value no longer in configured allowed codes is reset only when a configured default exists. | For commercial mappings, the Agents command field is API-hidden for Sole or an empty agency ID. Lease Regear instead hides it unless the agency is ThirdParty. Hidden-field handling and the separate agent mapper must not be conflated. |
+| Status | Common metadata requires a status. Allowed choices depend on activity type, agency, country, managing-department context and roles; Communal Expense Account is removed unless the user has Property Manager, Regional Property Manager or Application Administrator and the activity is UK residential letting. If a current status is no longer allowed, the client clears it. For an empty status, it prefers PreAppraisal, then MarketAppraisal, when allowed. | Both handlers check the status enum. Update also invokes Activity state validation and rejects a result with missing elements; additional transition checks and status-dependent requirements remain in the state workflow. |
+| Completion and exchanged dates | Their controls are driven by status/configuration and the status panel. Common metadata requires completion date for Completed or Let unless agency is ThirdParty; exchanged date for Exchanged or LetSubjectToContract unless agency is ThirdParty or SubAgency. | These are conditional attribute rules, not unconditional checks: completion is API-hidden for Development and Phase, and exchanged date is API-hidden for Development, Phase and lease-advisory types, in addition to status-based conditions. State validation and other checks remain separate. |
+| Currency | Common metadata marks it required but UI-hides it for Development Pipeline. Changing currency on a lease-advisory add also updates the in-form tenancy currency. | Currency uses an enum validator when the field is selected; the attribute validator skips UI-hidden fields. Other command and tenancy validation remains to be checked. |
+| Confidentiality and NDA | Visibility metadata is required and has Standard as its default value. When NDA is selected the client sets confidentiality to Negotiators; clearing NDA clears its expiry date. The date control is rendered only when NDA is selected and still receives metadata. | Common metadata validates the confidentiality enum and defines NDA and expiry fields without a required flag. This trace does not establish server enforcement of the client's NDA/confidentiality coupling or expiry clearing. |
+| CDD status and next action | On update, common metadata marks both read-only unless the current user has System Administrator, CDD Team Member or CDD Flagged Contact Manager. | Attribute validation skips read-only fields; separate authorization and mutation paths require review before describing this as a complete server permission guarantee. |
+| Lead and secondary negotiators | The shared form passes lead, secondary and client-services selections through the negotiator control. Metadata requires a lead for non-ThirdParty agency when secondary negotiators exist or the status-dependent rule says it is mandatory for a non-uploaded activity. | The Activity negotiator mapper separately derives lead requiredness from metadata and defaults to required if the lead configuration is absent. Its base mapper checks unique user IDs and existing users; newly supplied or changed call dates cannot be in the past, while an unchanged existing past date is allowed. The nested metadata validator requires user IDs, but is instantiated without requiring a call date. |
+| Departments | Common metadata marks the collection required and checks each supplied department and type ID is non-empty. | The Activity departments mapper separately requires exactly one Managing department, unique department IDs, valid supplied department-type IDs and existing department IDs. Both create and update invoke the mapper. |
+
+Sources: Angular `activity-add-edit-common/`, `activity-add-edit/` and
+`activity-edit-capital-markets/`; server `Activity/CommandHandlers/` create,
+update, negotiator and department mappers; `Common/CommandHandlers/Relations/`
+base mappers; `Common/Commands/UpdateNegotiatorValidator.cs` and
+`UpdateDepartmentValidator.cs`; `AttributeConfiguration/Common/AttributeValidator.cs`
+and `AttributeConfiguration/EntityConfigurations/Activity/ActivityControlsConfiguration*.cs`.
+
 ### State behavior
 
 1. Select a candidate status.
