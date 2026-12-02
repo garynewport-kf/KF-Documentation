@@ -84,6 +84,52 @@ activities, requirements, referrals, companies, notes, communications,
 consent, and negotiators. Related records open in preview panels or external
 navigation according to the panel configuration.
 
+### Business history and move-address reconciliation
+
+This is a source trace of one nested Contact control, not a complete Contact
+field or runtime contract.
+
+| Control or path | Source behaviour |
+|---|---|
+| History list | Records are ordered by descending end date, descending start date, then company name. The first three are shown initially; Show all/less appears when there are more. A record opens a preview with company, branch, job title and dates. Add, edit and delete controls are hidden in the read-only list used on Contact view. |
+| Company and address | Add starts with a company-or-company-address selector and permits external creation. The panel displays the selected company card; changing it is offered only for a new history record outside the move-address flow. Company is marked required on create. The handler and mapper check company existence and check address existence when an address ID is supplied; this does not establish that an address is required. |
+| Branch and job title | Both are optional in the panel configuration, with client schema maximums of 128 characters. The database entity configuration also specifies optional fields with maximum length 128. This is not evidence of a separate FluentValidation length rule or of a particular HTTP error for an overlength request. |
+| Dates | Both are optional in the panel configuration. The controls receive each other as lower/upper date constraints. The server history mapper and standalone create handler reject `FromDate` later than `ToDate`; equal dates or a missing endpoint do not meet that rejection condition. Exact client control and timezone behaviour remain to be verified. |
+| Add, edit and delete in the contact form | Edit starts from a deep copy; valid panel save merges it into the list, or appends a new entry. Delete requires confirmation and removes the entry from the client list. The outer Contact create/update command maps the full history list; the server mapper adds entries without IDs, maps matching existing entries and marks existing entries omitted from the submitted list deleted. The change is not persisted merely by saving the nested panel. |
+
+Moving a business address to history follows a separate path. Depending on
+context, the address control confirms the move and checks linked activities,
+requirements, tenancies and instructions, offering linked-record transfer
+where applicable. It opens the history panel prefilled with company, address,
+branch and job title. The control requests removal of the address when it
+receives the panel's `MoveAddressToHistory` close action. Other eligibility
+conditions are outside this trace.
+
+On Contact add/edit, the outer form carries the resulting list and address
+changes. On Contact view, a valid history-panel save stores a new history item
+for the subsequent business-address update, which sends the addresses, the
+history item and any transfer command to `PUT /contacts/{id}/businessaddresses`.
+The server service calls the address update first, then creates the history
+record if supplied, then sends any transfer command. The source order alone
+does not establish atomicity or recovery on failure.
+
+**Unverified failure path:** the history panel's `save` emits its history
+only when the form is valid, but calls `closePanel(true)` regardless. In move
+mode this publishes the move-address close action even for an invalid form;
+the address control responds to that action. Whether an invalid submission
+can reach this path in the running UI, and what is persisted or restored
+afterwards, requires a safe disposable-data test. The component also sets its
+move flag without explicitly resetting it before a later ordinary add/edit;
+panel/component lifecycle effects need verification.
+
+Source: `contact-business-history/`, `contact-business-history-edit-panel/`,
+`contact-business-history-view-panel/`, `contact-property/`,
+`contact-add/`, `edit/` and `contact-view/` Angular components;
+`common/models/commands/contact/`; `ContactBusinessHistoryMapper.cs`,
+`ContactBusinessHistoryCommandHandler.cs`, Contact create/update handlers,
+`ContactsController.cs`, `ContactsService.cs` and
+`ContactBusinessHistoryConfiguration.cs`.
+
 ## Validation and navigation
 
 - Configured form validation and phone/email validation run before save.
