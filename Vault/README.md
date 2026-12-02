@@ -1,29 +1,13 @@
 # KF-Documentation
 
-I dump raw stuff into `/raw`. AI turns it into clean notes in `/wiki`. That's it.
-
-## Folders
-
-- `/raw` — anything I capture: notes, PDFs, screenshots, links
-- `/wiki` — clean notes written by AI
-- `/projects` — active work, one folder per project, each with its own README
-- `/archive` — processed `/raw` files land here so I can see what's been handled
-
-## The Loop
-
-1. Write or drop anything into `/raw`.
-2. Run an AI agent with the prompt in `translate.md`.
-3. Read the updated `/wiki`.
-
-The whole folder is a git repo, so nothing is ever lost.
-
-# Goals
+# Sources
 
 * Hub source code is stored locally here : C:\Source\Devops\KnightFrank.hub
 * Hub pre production site : https://preprod.hub.knightfrank.com
 * Hub pre production openapi/swagger : https://preprod.hub.knightfrank.com/api/swagger.json
 * Hub pre production swagger ui : https://preprod.hub.knightfrank.com/api/swagger/ui/index
 
+# Goals
 
 * Goal : The task is to document the Hub source code and any related processes or notes.
 * Goal : All Hub documentation will be captured in the projects\Hub folder.
