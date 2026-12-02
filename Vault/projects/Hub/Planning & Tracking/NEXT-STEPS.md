@@ -140,8 +140,13 @@ specimen delivered; page approval and browser/accessibility verification remain 
 - Represent contact duplicate-check and add behavior, including the
   `SearchSelect` → `SearchStrongMatch` → `CreateContact` operation sequence.
   **Source-derived route contracts added; the rebuilt local UI now renders
-  duplicate-check no-match/create and the contact-add form.** Exact API
-  request/status verification remains pending. The separate vanilla proof
+  duplicate-check no-match/create and the contact-add form.** Local search,
+  duplicate-search and strong-match requests returned HTTP 200. A synthetic
+  create persisted in SQL but returned HTTP 500; investigate the unavailable
+  queue emulator and confirm the exception before retrying. Successful create
+  response and indexing remain pending; see the
+  [verification register](./TASK-COMPLETION-SUMMARY.md#verification-register).
+  The separate vanilla proof
   saves only synthetic records to browser-local SQLite; this does not verify
   Angular API persistence.
 - Replace framework-specific layout vocabulary with concrete design tokens
