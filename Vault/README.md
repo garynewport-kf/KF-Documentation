@@ -19,20 +19,20 @@ The whole folder is a git repo, so nothing is ever lost.
 
 # Goals
 
-Hub source code is stored locally here : C:\Source\Devops\KnightFrank.hub
-hub pre production site : https://preprod.hub.knightfrank.com
-hub pre production openapi/swagger : https://preprod.hub.knightfrank.com/api/swagger.json
-hub pre production swagger ui : https://preprod.hub.knightfrank.com/api/swagger/ui/index
+* Hub source code is stored locally here : C:\Source\Devops\KnightFrank.hub
+* Hub pre production site : https://preprod.hub.knightfrank.com
+* Hub pre production openapi/swagger : https://preprod.hub.knightfrank.com/api/swagger.json
+* Hub pre production swagger ui : https://preprod.hub.knightfrank.com/api/swagger/ui/index
 
-Goal : The task is to document the Hub source code and any related processes or notes.
-Goal : All Hub documentation will be captured in the projects\Hub folder.
-Goal : Start with hub only.
-Goal : Architecture documentation with diagrams in Archimate format.
-Goal : Process flows with diagrams in Mermaid format.
-Goal : Business Rules in Gerkin format.
+* Goal : The task is to document the Hub source code and any related processes or notes.
+* Goal : All Hub documentation will be captured in the projects\Hub folder.
+* Goal : Start with hub only.
+* Goal : Architecture documentation with diagrams in Archimate format.
+* Goal : Process flows with diagrams in Mermaid format.
+* Goal : Business Rules in Gerkin format.
 
 Once Hub documetation has been complete.
-Goal : Any Azure Service related documentation will also be captured in the projects folder under the service name.
+* Goal : Any Azure Service related documentation will also be captured in the projects folder under the service name.
 
 # Tasks
 
