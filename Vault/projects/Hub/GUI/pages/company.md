@@ -110,6 +110,25 @@ and domain-specific tables.
 - Company search and view routes use query/parameter-sensitive route reuse.
 - Company relationship changes can open confirmation or validation panels.
 
+## Product review decisions
+
+On 2026-12-02, the user confirmed these high-level decisions for the
+replacement Company pages:
+
+- Retain the documented search filters, configurable columns, paging and
+  hierarchy behavior.
+- Retain the pre-create name search and registration-number strong-match
+  check when a registration number is supplied.
+- Retain the documented name and category requirements and the source
+  restrictions on company type and client-care status, subject to detailed
+  field and permission review.
+- Retain company, fund, hierarchy and related-record views, subject to
+  permissions.
+
+These decisions do not approve every field, permission or exception path.
+Runtime lookups and production behavior still need review and verification;
+the synthetic prototype does not enforce production access rules.
+
 ## Source evidence
 
 - `src/app/company/search/company-search.component.html`, `.ts`, and

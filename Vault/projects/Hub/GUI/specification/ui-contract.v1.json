@@ -1838,7 +1838,7 @@
     "openDecisions": [
       "Current desktop Edge and Chrome are the approved browser target; confirm detailed version, operating-system and device coverage and test both.",
       "Define and complete the WCAG 2.2 AA test scope, including keyboard/focus, screen-reader announcements, contrast, and touch targets.",
-      "Review fields and role-dependent behavior page by page; Dashboard is first."
+      "Review fields and role-dependent behavior page by page; high-level decisions for Dashboard, Contact, Company, Property, Activity, Requirement, Tenancy, Instruction, Pitch, ConneXions/referral, Marketing Lists and Reports are recorded, with detailed review and other pages still open."
     ]
   },
   "portabilityProof": {

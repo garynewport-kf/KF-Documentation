@@ -38,8 +38,20 @@ On 2026-12-02, the user confirmed they can approve these product decisions:
   and approved page by page, starting with Dashboard. Neither the source
   baseline nor the synthetic prototype has been approved wholesale.
 
-The [Dashboard review](./pages/dashboard.md#product-review-decisions) records
-the initial decisions; detailed widget metrics and other pages remain open.
+Initial decisions are recorded for
+[Dashboard](./pages/dashboard.md#product-review-decisions),
+[Contact](./pages/contact.md#product-review-decisions),
+[Company](./pages/company.md#product-review-decisions),
+[Property](./pages/property.md#product-review-decisions),
+[Activity](./pages/activity.md#product-review-decisions),
+[Requirement](./pages/requirement.md#product-review-decisions),
+[Tenancy](./pages/tenancy.md#product-review-decisions),
+[Instruction](./pages/instruction-pitch-referral.md#instruction-product-review-decisions),
+[Pitch](./pages/instruction-pitch-referral.md#pitch-product-review-decisions),
+[ConneXions/referral](./pages/instruction-pitch-referral.md#referral-product-review-decisions),
+[Marketing Lists](./pages/marketing-reports-administration.md#marketing-list-product-review-decisions)
+and [Reports](./pages/marketing-reports-administration.md#reports-product-review-decisions).
+Detailed metrics, fields, permissions, workflows and other pages remain open.
 
 ## Canonical page specification
 

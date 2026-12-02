@@ -69,6 +69,15 @@ The first-pass field and section contract is in
 - Requirement add/edit routes use dirty-navigation protection.
 - Requirement search/view routes use route-reuse rules.
 
+## Product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level Requirement
+flow: search and saved searches, configurable forms, and matching and
+progression with server validation.
+
+Detailed fields, permissions, workflow rules and exception paths remain open
+for review. The synthetic prototype is not production behavior.
+
 ## Source evidence
 
 `src/app/requirement/`, shared matching/viewing-tour components, and

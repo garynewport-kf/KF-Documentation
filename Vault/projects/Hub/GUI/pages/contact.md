@@ -94,6 +94,25 @@ navigation according to the panel configuration.
 - Search and view routes use route-reuse reset behavior when query or route
   parameters change.
 
+## Product review decisions
+
+On 2026-12-02, the user confirmed these high-level decisions for the
+replacement Contact pages:
+
+- Retain documented search, configurable filters, paging and result
+  navigation.
+- Retain the pre-create potential-match search and strong-match check, with
+  match review before creation.
+- Retain context-configured field visibility and requiredness, subject to
+  field-level review.
+- Retain the documented profile and related-record panels, subject to
+  permissions.
+
+These decisions do not approve every field, permission or exception path.
+Runtime configuration, detailed requirements and production behavior still
+need review and verification; the synthetic prototype does not enforce
+production access rules.
+
 ## Source evidence
 
 `src/app/contact/search/`, `src/app/contact/contact-add/`,

@@ -50,11 +50,25 @@ opens the add screen with the selected IDs. Saving that screen submits a create
 command containing those IDs. Server-side merge rules and effects require
 further verification.
 
+### Marketing List product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level list
+search and management flow, with merge available to Marketeers. Detailed
+fields, permissions and server-side merge effects remain open for review.
+The prototype merge simulation is not approved as production behavior.
+
 ## Reports
 
 The report page provides report selection, criteria, generation, preview, and
 download. Domain menu entries can open the same page with a report group
 already selected.
+
+### Reports product review decisions
+
+On 2026-12-02, the user approved retaining report selection, criteria,
+generation, preview and download. Production report contents, permissions,
+detailed criteria and delivery behavior remain open for review; the prototype
+reports are synthetic.
 
 ## Portability prototype
 

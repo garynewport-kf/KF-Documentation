@@ -57,6 +57,13 @@ Sections include:
 Add/edit uses sticky Cancel and Save actions and confirmation/validation
 behavior for instruction transitions.
 
+### Instruction product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level flow:
+search, add/edit/view, related parties and records, registration, and validated
+transitions. Detailed fields, permissions, workflow rules and exception paths
+remain open for review.
+
 ## Pitch
 
 The [static portability prototype](../non-angular-portability-proof.md)
@@ -88,6 +95,13 @@ The compact pitch form contains:
 - Save and Create Instruction.
 
 The view presents the same basic information, instruction, and details regions.
+
+### Pitch product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level flow:
+search, add/edit/view, the instruction relationship, and Save and Create
+Instruction. Detailed fields, permissions, workflow rules and exception paths
+remain open for review.
 
 ## Referral
 
@@ -123,6 +137,13 @@ Sections include:
 Action cards are implemented for accept, forward, instruct, finish, regret,
 invalid, and client-paid-in-full outcomes. Each card uses focused fields and
 Cancel/Save controls.
+
+### Referral product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level ConneXions
+flow: search, related records and action cards such as accept, forward, instruct
+and finish. Detailed fields, permissions, eligibility rules, workflow rules and
+exception paths remain open for review.
 
 ## Validation and navigation
 

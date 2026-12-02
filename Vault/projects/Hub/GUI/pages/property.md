@@ -69,6 +69,23 @@ records. Child pages preserve the selected property context.
   prevent save.
 - Property view resets when its route parameter changes.
 
+## Product review decisions
+
+On 2026-12-02, the user confirmed these high-level decisions for the
+replacement Property pages:
+
+- Retain search, paged results, preview/detail and context-dependent
+  map/location behavior.
+- Retain pre-create checks and context-configured form sections and
+  validation.
+- Retain the documented hierarchy, ownership, activity, attachment and
+  tenancy views, subject to permissions.
+
+These decisions do not approve every field, permission or exception path, or
+approve related asset pages separately. Runtime configuration, map services,
+validation details and production behavior still need review and verification;
+the synthetic prototype does not enforce production access rules.
+
 ## Source evidence
 
 `src/app/property/`, `src/app/development/`, `src/app/building/`,

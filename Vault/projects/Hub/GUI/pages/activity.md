@@ -78,6 +78,15 @@ documents, notes, communications, alarms, and business events.
 - Completion, exchange, lost-to, ownership, CDD, lease, rent, image, and
   brochure requirements vary by status and service line.
 
+## Product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level Activity
+flow: search and saved searches, context-dependent forms, server-validated
+status changes, and related records.
+
+Detailed fields, permissions, workflow rules and exception paths remain open
+for review. The synthetic prototype is not production behavior.
+
 ## Source evidence
 
 `src/app/activity/`, especially

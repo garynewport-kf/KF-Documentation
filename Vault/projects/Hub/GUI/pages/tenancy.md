@@ -56,6 +56,16 @@ attachments, emails, and integration operations.
 - Progression and renewal actions can open focused panels or dialogs.
 - Tenancy view resets when the route parameter changes.
 
+## Product review decisions
+
+On 2026-12-02, the user approved retaining the documented high-level Tenancy
+flow: search and saved searches, lease and financial forms, and progression,
+renewal and termination views.
+
+Detailed fields, permissions, workflow rules and exception paths remain open
+for review. The prototype-only create action and phase summary are not
+approved as production behavior.
+
 ## Source evidence
 
 `src/app/tenancy/`, especially `search/`, `tenancy-edit/`,

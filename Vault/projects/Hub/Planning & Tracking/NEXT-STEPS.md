@@ -97,8 +97,11 @@ but production validation and review remain open.
 **Status:** In progress; browser and accessibility targets selected, page-by-page review pending
 
 - Review mandatory versus configurable fields, columns, panels, tabs and
-  role-dependent behavior page by page. [Dashboard high-level decisions](../GUI/pages/dashboard.md#product-review-decisions)
-  are recorded; detailed widget metrics and other pages remain open.
+  role-dependent behavior page by page. [High-level decisions](../GUI/PARITY-SPECIFICATION.md#product-review-decisions)
+  are recorded for Dashboard, Contact, Company, Property, Activity,
+  Requirement, Tenancy, Instruction, Pitch, ConneXions/referral, Marketing
+  Lists and Reports; detailed metrics, fields, permissions, workflows and
+  other pages, including Administration and Configuration, remain open.
 - Verify current desktop Edge and Chrome, resolve the reported Chrome issue,
   and confirm detailed browser, OS and device coverage.
 - Define and test WCAG 2.2 AA conformance, including keyboard navigation,
