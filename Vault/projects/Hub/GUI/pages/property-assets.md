@@ -192,16 +192,51 @@ image upload or deletion was executed for this trace.
 
 ### Routes
 
-- portfolio add/edit;
-- portfolio view;
-- related records.
+- `/company/:companyId/portfolio/add` and
+  `/contact/:contactId/portfolio/add`;
+- `/portfolio/edit/:portfolioId` and `/portfolio/:portfolioId`;
+- `/portfolio/:portfolioId/activity/add`.
 
 ### Regions
 
-- portfolio identity and manager;
+- portfolio identity and valuation flag;
 - included properties/assets;
 - ownership and activity relationships;
 - attachments and notes.
+
+### Portfolio form and lifecycle reconciliation
+
+The following is a source trace, not a live save, deletion or authorization
+test. The edit form has a Characteristics heading but no characteristic
+editor in the traced template.
+
+| Field or behavior | Client source | Selected server source |
+|---|---|---|
+| Entry and initial model | Company- and Contact-context create resolvers load the parent and seed it as the first owner; edit resolves the existing portfolio. A fresh model starts with an empty property list and characteristic map. | Create and update have distinct commands. The client sends name, owners, property IDs, selected characteristics, valuation flag and version; its command uses version zero when the model has none. |
+| Name | Required; maximum 128 characters. | The shared create/update validator requires a nonempty name of length 1–128. |
+| Owners | At least one owner is required. Search offers Contact or Company for ownership, excludes company contacts and supports external creation. When adding a company, the client clears its address. Removing owners updates the local list. | The command validator requires a nonempty collection and each entry to contain either a contact or a company, but not both. The owner mapper rejects prospect-only contacts and a company-only owner with an address; it checks uniqueness and referenced contacts, companies and addresses, then reconciles the owner collection. Further database and visibility rules may apply. |
+| Valuation | The checkbox config exists only when the current user has the `ValuationsParent` role; the fresh model does not explicitly initialize its boolean. | The valuation-role mapper rejects a requested valuation flag without a current valuation role, and rejects changes to an existing valuation-restricted portfolio if the current valuation role is absent or different. Create/update invoke this mapper and may update security attributes; the UI role condition is not proof of endpoint access. |
+| Properties | The multiple-select panel queries properties with the current owners and the existing IDs selected. IDs not returned by the query are marked protected; on selection save the editor retains matching existing protected entries and adds the selected properties. Individual removal requires confirmation. No property list required flag is shown. | The shared mapper treats null or empty submitted IDs as clearing the list; otherwise it requires unique IDs and checks their existence before reconciling links. The Portfolio mapper checks the entity's existing properties for Unknown type **before** calling that reconciliation. This trace does not establish an equivalent check on every newly submitted property. |
+| Characteristics | The command serializes selected entries from the model's characteristic map, but the edit template's Characteristics section contains no editor. | The characteristics mapper checks referenced IDs and validates them for the Portfolio property type, then maps the collection. Verify preservation on edit with representative data; do not infer editing support from the heading. |
+| Save and cancel | Save runs form-summary validation and is disabled while saving. On success it unblocks navigation and opens the Portfolio view; create additionally shows a success message. On failure it shows errors and clears the saving flag. Cancel unblocks navigation and returns to the originating Company/Contact for context-create, Dashboard for other create contexts, or the portfolio for edit. | Update loads the portfolio, checks existence and visibility, maps the submitted version and invokes the relationship mappers. Both handlers save, audit and publish portfolio events; successful event delivery and conflict handling are not established. |
+| View and masking | The Details, Activities, Instructions, Notes and Attachments tabs are rendered; History is conditional on the portfolio not being masked. The header's edit/actions and the notes content are also gated by masking. If all owner cards are masked, the component shows available contact negotiators instead of the owner list. | The query checks portfolio visibility, suppresses property results when not visible and applies owner visibility masking. These are selected source rules, not a complete permission matrix or a live test. |
+| Delete | The view opens a delete modal and submits ID and version. On success it redirects to the sole owner when there is one, otherwise Dashboard. Related-entity error parameters are translated for the error message. | The delete validator rejects a portfolio with associated Properties, Activities or Instruction assets and returns the relevant entity types. The handler checks visibility, marks the portfolio deleted, maps the version, saves, audits and publishes a deletion event. Repository filters, concurrency responses and delivery remain unverified. |
+
+```gherkin
+Scenario: Portfolio owners require a contact or company
+  Given a submitted owner has neither a contact ID nor a company ID
+  When the Portfolio command validator validates the owner
+  Then the owner is rejected
+```
+
+Sources: Angular `portfolio/portfolio-add-edit/`, `portfolio/portfolio-view/`,
+`common/attributes/property/portfolio-properties-list/` and
+`common/attributes/asset/panels/property-list-panel/`; server
+`PortfoliosController.cs`, `Portfolio/Commands/`, `Portfolio/CommandHandlers/`,
+`Portfolio/PortfolioHelpers/PortfolioDeleteValidator.cs`,
+`Portfolio/QueryHandlers/PortfolioQueryHandler.cs` and
+`Common/CommandHandlers/Relations/BasePropertyMapper.cs`. No Portfolio data
+was changed for this trace.
 
 ## Shared behavior
 
