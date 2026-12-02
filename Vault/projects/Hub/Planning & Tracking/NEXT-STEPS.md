@@ -140,8 +140,10 @@ specimen delivered; page approval and browser/accessibility verification remain 
   compare again against a production or future target when available.
 - Complete field-by-field conditional visibility, requiredness, defaults and
   role variants across all pages and child controls. Selected rules are
-  recorded in the [P2 catalogue](../GUI/p2-field-catalogue.md#traced-form-conditions);
-  extraction is not yet complete.
+  recorded in the [P2 catalogue](../GUI/p2-field-catalogue.md#traced-form-conditions),
+  including additional create/edit, quick-create, rent and role/config
+  distinctions. Extraction and server-validation reconciliation are not yet
+  complete; do not treat these selected rules as exhaustive.
 - Represent contact duplicate-check and add behavior, including the
   `SearchSelect` → `SearchStrongMatch` → `CreateContact` operation sequence.
   **Source-derived route contracts added; the rebuilt local UI now renders

@@ -190,6 +190,114 @@ Sources: `contact/contact-add/contact-add.component.html`;
 `preferences/preferences.component.html`,
 all under `src/app/` in the Angular source.
 
+### Traced field configuration and transitions
+
+The following describes the cited client configuration, not the complete
+server-validation contract. `buildFieldConfig()` starts with `active=true`,
+`hidden=false`, `required=false` and no default value; an override, parent
+template, child control or subsequent config merge can change the effective
+behavior. `buildEmptyFieldConfig()` instead removes the initial properties
+for merging and must not be interpreted as providing those defaults.
+
+#### Contact and contact management
+
+| Field | Configuration or transition |
+|---|---|
+| Title, first name, last name | Title and last name are required; first name is not required by this config. Create capitalizes first and last names; edit passes capitalization off. |
+| Salutations | Formal, semiformal and envelope are required by the shared config; informal, personal and default salutation are not. Create initializes default salutation to Semiformal; edit sets it to Semiformal only when missing. Parent rendering still applies. |
+| Alternate name | Alternate title and last name are required in the alternate-name config; alternate first name is not. These rules apply when that editor is used, not as evidence that an alternate name must always be supplied. |
+| Fair-processing notice | Required by shared config with runtime allowed codes. The create template renders it only outside the Middle East user context; edit passes an empty allowed-code list, so its effective options require separate control/runtime verification. |
+| CDD and FCTP warning flags | Shared config hides both unless passed System Administrator or CDD Team Member. Create passes `false` for both role arguments, so hides them even for those roles; edit passes the current role checks. Parent gates can further restrict display. |
+| Lock to negotiators | The config hides the checkbox unless the current user's department has `isLockingContactsToNegotiator`. Create refresh sets the model value to that department flag. This is a department setting, not a general role permission. |
+| Phone or email | Create and edit form-level validation requires at least one non-empty phone or email for a Middle East user; the same validator returns true outside that context. Other per-control and server validation still applies. |
+| Management relationship type | Required in its config, hidden when the parent requests it and inactive when key relationship is selected or the editor is disabled. Selecting key or target sets the type to Active Management. |
+| Management review/call date | Required unless the relationship type is Inactive or the contact has current activities or requirements. The editor can also be disabled by its parent. |
+| Key and target relationship statements | Each statement is visible and required when its corresponding checkbox is selected; both controls are inactive when the editor is disabled. |
+| Faded and will-fade dates | Faded date is hidden when the relationship is not in edit mode, determined by presence of a contact ID. Will-fade visibility is passed by the parent; quick-create explicitly hides it. |
+
+Quick-create has its own config and must not be inferred from the full
+create/edit form:
+
+| Field | Quick-create configuration or transition |
+|---|---|
+| Identity and salutations | Title, last name, formal, semiformal and envelope salutations, and contact types are required; first name is optional. First and last names are capitalized. |
+| Profession | Profession is shown and required for Professional contact type. Profession text is shown when that type and Other profession are selected; its required flag follows Other selection. |
+| Phone types | Home phone is configured visible for Individual, Personal and Referral Instruction types; business phone for Professional, Supplier/Contractor and Referral Instruction types; mobile phone has no contact-type hide rule in this config. |
+| Email and phones | For a new non-Middle-East contact, email is required when the selected fair-processing notice is Email to Contact. For a Middle East user with no business phone, mobile phone or email, the config marks those three controls required; form-level validation checks that at least one of those values is present. Unlike the full form, this check does not count home phones. This does not establish how the nested controls resolve those flags. |
+| Lock to negotiators | Visibility and the refreshed model value follow the same department flag described above. Most other quick-create config entries receive the `isActive` argument; the lock entry does not. |
+
+Sources, relative to `src/app/`: `common/attributes/field-config.ts`;
+`contact/common/contact-add-edit.config.ts`;
+`contact/contact-add/contact-add.component.ts`, `.component.html` and
+`contact-add-base.component.ts`; `contact/edit/contact-edit.component.ts` and
+`.component.html`;
+`contact/contact-management-relationship/contact-management-relationship-edit/`
+`contact-management-relationship-edit.config.ts` and `.component.ts`;
+`contact/quick-create-contact/quick-create-contact.config.ts`, `.component.ts`
+and `.component.html`.
+
+#### Company
+
+| Field | Create and edit configuration |
+|---|---|
+| Name | Required in both. On edit it is active only for System Administrator or Company Data Administrator. |
+| Category | Required in both. |
+| Type | Hidden from non-System Administrators in both; edit additionally sets active from `company.isCompanyTypeEditable`. |
+| Client-care status | Active only for System Administrator or BDU Team Member in both. |
+| Validity | Edit config makes it active only if the company is not valid and the user is System Administrator or Company Data Administrator; the edit template's CDD section has its own gate. |
+| CDD and FCTP warning flags | Edit config hides them unless System Administrator or CDD Team Member. |
+| Verified KF entity | Edit config shows it only for a KF child entity and a Company Data Administrator or System Administrator; it is also inside the non-fund holding-company section. |
+| Subject to annual review | Edit config makes it active only for a CDD Team Member. |
+
+Sources: `company/company-add/company-add.config.ts`;
+`company/company-edit/company-edit.config.ts` and `.component.html`.
+
+#### Property and development
+
+The property config is rebuilt when property type or agency type changes.
+The branch is selected from the property-type code; the fallback is the
+ordinary property branch, including when no type is selected.
+
+| Branch | Fields and config rules |
+|---|---|
+| All branches | Property type is required. External-address config exists only without a property ID. Characteristics is configured; actual controls remain subject to parent and child gates. |
+| Development | Agency type is required, allows Sole, Joint and Multiple, and has Sole as the config `defaultValue`. Manager and offices are required; agents config exists and is required for Joint or Multiple only. Developer and estimated completion date use base config. |
+| Building, residential or commercial | Configures attributes, development relationship and building breakdown. The breakdown template also requires update mode. |
+| Estate, residential or commercial | Configures attributes and an estate-property list restricted to Property asset type. |
+| Ordinary-property fallback | Configures attributes, area breakdown and development, building and estate relationship cards. The area-breakdown template also requires commercial context. |
+
+The agency `defaultValue` is config metadata; its application to a model and
+the behavior of all nested controls have not been independently established.
+Sources: `property/property-add-edit/property-add-edit.config.ts`,
+`.component.ts` and `.component.html`.
+
+#### Activity and Tenancy rent
+
+| Flow | Source-derived requiredness transition |
+|---|---|
+| Activity common add/edit | When both quoting rent configs exist, the component captures the original required flags. If either original pair has both min and max required, each per-annum min/max is required when either non-per-annum value is null, and each non-per-annum min/max is required when either per-annum value is null. The same algorithm is used for agreed rent. It runs on configuration setup and relevant value changes; it is not a universal rule for other activity implementations, e.g. Capital Markets has an empty `setRentValidationConfig`. |
+| Tenancy edit | On `onAgreedRentChanged`, if the per-area config exists, both per-area min/max are required for non-third-party agency when either value is present or annual agreed rent is null. If annual rent config exists, annual rent is required for non-third-party agency when either per-area value is null. For third-party agency these flags are set false by this handler. Annual-rent changes reload configuration separately, so this handler alone is not a complete initialization or server invariant. |
+
+Sources: `activity/activity-add-edit-common/activity-add-edit-common.component.ts`;
+`activity/activity-add-edit/activity-add-edit-base.component.ts`;
+`activity/activity-edit-capital-markets/activity-edit-capital-markets.component.ts`;
+`tenancy/tenancy-edit/tenancy-edit.component.ts` and `.component.spec.ts`.
+
+#### Instruction, referral, marketing list and preferences
+
+| Page and field | Configuration or transition |
+|---|---|
+| Instruction billing | The merge defaults mark client contacts and billing contact required; billing contact is inactive when billing is the same as client. Invoice address is required when company invoice is selected. Billing contact type is required, and allowed options depend on company and initial invoice selection. These are merge overrides, not a complete standalone config. |
+| Instruction framework | Public-sector answer has config default No; framework type has config default Don't Know. The existing template gates framework and framework name separately as described above; actual model default application remains to be verified. |
+| Referral referrer and service line | Merge defaults hide on-system referrer when off-system referrer is selected, hide off-system fields when an on-system referrer exists, and set service-line requiredness from `helpIdentifyRecipient`. Effective state also depends on the initial config and merge. |
+| Marketing List edit | Name, send type, salutation, type, department and owner are required by the edit config; editors are not. Lock is hidden unless the permission helper permits locking or the list was initially locked. On update, a newly locked value is retained only when the user can lock; an initially locked list is handled separately. Exact role evaluation remains in the permission helper. |
+| Preferences | For residential users, a missing default activity sort is initialized to Life Cycle Status; non-residential users are not initialized by that method. A missing callback frequency is initialized to Two Weeks From Today. |
+
+Sources: `instruction/instruction-edit/instruction-edit.config.ts`;
+`referral/referral-edit/referral-edit.config.ts`;
+`marketing-list/marketing-list-edit/marketing-list-edit.config.ts` and
+`.component.ts`; `preferences/preferences.component.ts`.
+
 ## Validation catalogue
 
 - Text controls enforce schema maximum lengths and preserve character counts.
