@@ -86,6 +86,61 @@ The tenancy view supports related parties, property/activity context,
 progression, renewal, termination, compliance, appointments, paperwork,
 attachments, emails, and integration operations.
 
+### Termination panel and save reconciliation
+
+This is a selected source trace, not a live termination or a complete
+renewal/authorization contract. The Tenancy view menu renders the termination
+action in its UK residential lettings context and disables it when the
+tenancy has not been passed to Qube. Other panel-opening paths are not
+established by that menu condition alone.
+
+| Field or group | Client and server behaviour |
+|---|---|
+| Trigger | Required by panel configuration. The initial trigger and notice values determine whether the trigger and notice controls are active; selected changeover, end-of-mandate, early-surrender, tenancy-type-change and not-renewing triggers disable them on panel initialization. The termination command has nullable fields; no corresponding trigger-required validator was located in the traced command/handler. Do not assume the client requirement is a universal server check. |
+| Notice controls | Landlord and tenant serving-notice triggers show their respective required can-serve selector; a yes answer reveals the corresponding KF-serving selector. A negative answer opens an information dialog. The tenant yes branch also shows an optional single attachment. The template and config, rather than the trigger alone, determine effective requiredness. |
+| Status and reason | Changing trigger resets status to a mapped value: early surrender, tenancy-type change, landlord/tenant changeover and end of mandate have specific defaults; other triggers can have their own mapping or default to Tenancy Ending/Book Check Out. Changeovers and end of mandate also receive mapped reasons; other triggers clear the reason. Status options come from runtime configuration. Reason is not marked required by this panel. For some branches with no visible termination fields, save restores the original status. |
+| End date and breaks | The end-date control is required when rendered. Its upper input is the original lease expiry. For landlord or tenant notice, the client chooses the earliest applicable landlord/mutual or tenant/mutual/tenant-Brexit/tenant-business break date as its lower input; otherwise it uses commencement. Assured Periodic Tenancy removes that lower input. Before save, an applicable earliest notice date in the future opens a confirmation dialog. Exact date-control boundary and timezone behaviour remain to be verified. |
+| Coordinator | The selector is rendered with the reason fields and in another trigger-specific branch. Its config hides it for managed tenancies and varies requiredness by trigger and runtime inputs. The handler checks that a submitted coordinator ID exists and assigns it; a null ID does not explicitly clear the existing coordinator in this handler. |
+
+Changing the trigger clears both can-serve values and the landlord KF-serving
+value, restores the original expiry, and clears the attachment picker. It
+does **not** explicitly clear the tenant KF-serving value in this handler.
+The effect of switching triggers and saving that retained value is unverified.
+
+#### Save, synchronization and failure questions
+
+- The panel validates the form and notice date before emitting save. If an
+  attachment is selected, it uploads first and then sends attachment metadata
+  with `POST /tenancies/terminateTenancy`. The upload helper assigns a saved
+  file as a fallback when no new upload is returned, but the subsequent
+  `buildAttachment` call uses the first upload response rather than that
+  fallback. The empty-response outcome and cleanup after a later failed
+  termination need verification.
+- The server loads the tenancy, creates progression if absent, maps the
+  command, optionally attaches a document, validates/maps the Qube status,
+  checks any submitted coordinator exists, and saves. It sends termination
+  details to Qube only when the original expiry or Qube status differs from
+  the command. Qube service exceptions are logged and reported through its
+  failure-notification service, returning an unsuccessful response; the
+  client reports that response, then closes the panel and reloads. Transaction
+  boundaries, actual persistence and external recovery are not established
+  by source order alone.
+- The handler records whether expiry changed **before** mapping, but its
+  separate tenancy-status recalculation compares command expiry to the entity
+  **after** `Mapper.Map`. The map is declared without a field override, so
+  that later comparison appears unlikely to detect the change; verify the
+  effective mapping and resulting status rather than assuming recalculation.
+  Search refresh and a Fixflo update event are subsequently invoked under
+  their respective source conditions.
+
+Source: `tenancy/terminate-tenancy-panel/`, `tenancy-view` component and
+template, `common/models/commands/tenancy/`
+`update-terminate-tenancy-details-command.ts`; `TenanciesController.cs`,
+`Tenancy/Commands/UpdateTerminateTenancyDetailsCommand.cs`,
+`Tenancy/CommandHandlers/UpdateTerminateTenancyDetailsCommandHandler.cs`,
+`Tenancy/TenancyMapperProfile.cs`, `QubeLetStatusMapper.cs` and
+`Common/Services/Qube/Services/QubeTerminateTenancyService.cs`.
+
 ## Validation and navigation
 
 - Tenancy edit is protected by dirty-navigation handling.
