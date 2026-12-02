@@ -66,6 +66,7 @@ test("v3 migration preserves existing records and saved searches", async () => {
   previous.run(`
     UPDATE contacts SET first_name = 'MigrationSentinel' WHERE id = 1;
     UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE connexions;
     DROP TABLE tenancy_saved_searches;
     DROP TABLE tenancies;
     PRAGMA user_version = 3;
@@ -78,6 +79,44 @@ test("v3 migration preserves existing records and saved searches", async () => {
   assert.equal(db.contactRows("MigrationSentinel").length, 1);
   assert.equal(db.requirementRows({ searchText: "RequirementSentinel" }).length, 1);
   assert.equal(db.requirementSavedSearches().length, 1);
+});
+
+test("v4 migration preserves tenancy edits and saved searches", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  await db.saveTenancySearch("Existing", { searchText: "Sample", phase: "current" });
+  const SQL = await harness.sql();
+  const previous = new SQL.Database(new Uint8Array(harness.snapshot()));
+  previous.run(`
+    UPDATE tenancies SET property = 'TenancySentinel' WHERE id = 1;
+    UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE connexions;
+    PRAGMA user_version = 4;
+  `);
+  harness.setSnapshot(previous.export().buffer);
+  previous.close();
+  db = await harness.initialize();
+  assert.equal(db.getCounts().connexions, 3);
+  assert.equal(db.tenancyRows({ searchText: "TenancySentinel" }).length, 1);
+  assert.equal(db.requirementRows({ searchText: "RequirementSentinel" }).length, 1);
+  assert.equal(db.tenancySavedSearches().length, 1);
+});
+
+test("ConneXion create, edit, filter, reload and reset", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  const draft = { contact: "Demo contact", referrer: "Demo referrer", recipient: "Demo recipient",
+    requirement: "Example", connexionType: "connexion" };
+  draft.id = await db.saveConnexion(draft);
+  draft.contact = "Updated contact";
+  await db.saveConnexion(draft);
+  db = await harness.initialize();
+  assert.equal(db.connexionRows({ searchText: "Updated", type: "connexion" }).length, 1);
+  assert.equal(db.connexionRows({ searchText: "Updated", type: "cs-connexion" }).length, 0);
+  assert.equal(db.getCounts().connexions, 4);
+  await db.reset();
+  assert.equal(db.getCounts().connexions, 3);
+  assert.equal(db.connexionRows({ searchText: "Updated" }).length, 0);
 });
 
 test("tenancy edits and saved searches persist, and reset restores seeds", async () => {

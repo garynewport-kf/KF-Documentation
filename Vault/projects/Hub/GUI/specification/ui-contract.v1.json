@@ -43,6 +43,9 @@
     { "id": "requirement-reports", "path": "/prototype/requirement/reports", "access": "prototype-only", "contractRef": "../pages/requirement.md#routes-and-entry-points", "coverage": "prototype-only; production menu uses /report?groupCode=Requirement" },
     { "id": "portfolio", "path": "/portfolio", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "referral", "path": "/referral", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "connexion-search", "path": "/referral/search", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#referral", "coverage": "source-derived" },
+    { "id": "connexion-form", "path": "/referral/add", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#referral", "coverage": "source-derived; edit uses /referral/edit/:referralId" },
+    { "id": "connexion-view", "path": "/referral/:referralId", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#referral", "coverage": "source-derived" },
     { "id": "marketing-list", "path": "/marketingList", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
     { "id": "report", "path": "/report", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
     { "id": "administration", "path": "/administration", "access": "role-protected", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
@@ -109,6 +112,15 @@
         { "id": "tenancy-search", "label": "Search", "pageId": "tenancy-search" },
         { "id": "tenancy-saved-searches", "label": "Saved Searches", "pageId": "tenancy-saved-searches" },
         { "id": "tenancy-reports", "label": "Reports", "pageId": "tenancy-reports" }
+      ]
+    },
+    {
+      "id": "connexions",
+      "kind": "group",
+      "label": "ConneXions",
+      "items": [
+        { "id": "connexion-search", "label": "Search", "pageId": "connexion-search" },
+        { "id": "connexion-create", "label": "Create", "pageId": "connexion-form" }
       ]
     }
   ],
@@ -1363,6 +1375,79 @@
       "actions": [{ "id": "refresh-tenancy-report", "trigger": "Recompute local counts." }],
       "states": [{ "id": "data", "meaning": "Local counts." }, { "id": "empty", "meaning": "No local rows." }, { "id": "error", "meaning": "Local query failed." }],
       "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/layout/components/main-menu/main-menu.schema.ts; production menu opens /report with groupCode Tenancy." }, { "kind": "prototype", "source": "Local summary does not reproduce production reports." }]
+    },
+    {
+      "id": "connexion-search", "route": "/referral/search", "contractRef": "../pages/instruction-pitch-referral.md#referral",
+      "regions": [{ "id": "connexion-search", "role": "search", "summary": "Search local synthetic ConneXions by party, requirement, reference or illustrative type." }],
+      "controls": [{ "id": "connexion-search-query", "kind": "search", "label": "Contact, referrer, recipient, requirement, or reference" }],
+      "actions": [{ "id": "search-connexions", "operationId": "SearchReferrals", "trigger": "Search local synthetic records." }],
+      "operations": [{ "operationId": "SearchReferrals", "method": "POST", "path": "/referrals/search" }],
+      "states": [{ "id": "idle", "meaning": "Awaiting search." }, { "id": "data", "meaning": "Local matches." }, { "id": "empty", "meaning": "No local matches." }, { "id": "error", "meaning": "Local search failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": { "searchText": { "type": "string" }, "type": { "type": "string" } },
+          "required": ["searchText", "type"]
+        },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [
+            { "id": "connexion-search-query", "property": "searchText", "label": "Contact, referrer, recipient, requirement, or reference", "widget": "search" },
+            { "id": "connexion-search-type", "property": "type", "label": "Illustrative ConneXion type", "widget": "select", "optionsSource": "searchTypes" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search ConneXions", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create ConneXion", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/referral/referral-search/" }, { "kind": "prototype", "source": "Reduced search and criteria use local synthetic records." }]
+    },
+    {
+      "id": "connexion-form", "route": "/referral/add", "contractRef": "../pages/instruction-pitch-referral.md#referral",
+      "regions": [{ "id": "connexion-form", "role": "form", "summary": "Representative contact, referrer, recipient and requirement details." }],
+      "controls": [{ "id": "connexion-contact", "kind": "text", "label": "Contact" }],
+      "actions": [{ "id": "save-connexion", "trigger": "Save local synthetic data only." }],
+      "operations": [{ "operationId": "CreateReferral", "method": "POST", "path": "/referrals" }, { "operationId": "UpdateReferral", "method": "PUT", "path": "/referrals" }],
+      "states": [{ "id": "editing", "meaning": "Enter illustrative fields." }, { "id": "saving", "meaning": "Local write pending." }, { "id": "saved", "meaning": "Local record saved." }, { "id": "error", "meaning": "Local write failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": {
+            "contact": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "referrer": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "recipient": { "type": "string", "maxLength": 250 },
+            "requirement": { "type": "string", "maxLength": 500 },
+            "connexionType": { "type": "string", "enum": ["connexion", "cs-connexion"] }
+          },
+          "required": ["contact", "referrer", "connexionType"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Representative ConneXion details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "Synthetic text fields and requiredness only. Production recipient rules, source, reward, permissions, CDD and referral actions are not implemented.",
+          "fields": [
+            { "id": "connexion-contact", "property": "contact", "label": "Contact (synthetic text)", "widget": "text" },
+            { "id": "connexion-referrer", "property": "referrer", "label": "Referrer (synthetic text)", "widget": "text" },
+            { "id": "connexion-recipient", "property": "recipient", "label": "Recipient (synthetic text)", "widget": "text" },
+            { "id": "connexion-requirement", "property": "requirement", "label": "Requirement (synthetic text)", "widget": "text" },
+            { "id": "connexion-type", "property": "connexionType", "label": "Illustrative ConneXion type", "widget": "select", "optionsSource": "types" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save ConneXion", "editLabel": "Update ConneXion", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
+      "portabilityFixture": { "types": [{ "id": "connexion", "label": "ConneXion" }, { "id": "cs-connexion", "label": "CS ConneXion" }] },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/referral/referral-add and referral-edit" }, { "kind": "prototype", "source": "Local fields, type identifiers and validation are illustrative, not production referral rules." }]
+    },
+    {
+      "id": "connexion-view", "route": "/referral/:referralId", "contractRef": "../pages/instruction-pitch-referral.md#referral",
+      "regions": [{ "id": "connexion-details", "role": "region", "summary": "View a local synthetic ConneXion." }],
+      "controls": [{ "id": "connexion-details", "kind": "list", "label": "ConneXion details" }],
+      "actions": [{ "id": "edit-connexion", "trigger": "Edit local synthetic data." }],
+      "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/referral/referral-view" }, { "kind": "prototype", "source": "Action cards and transitions are not simulated." }]
     }
   ],
   "runtimeDependencies": [

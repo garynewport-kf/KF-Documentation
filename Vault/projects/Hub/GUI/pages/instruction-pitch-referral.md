@@ -81,6 +81,11 @@ The view presents the same basic information, instruction, and details regions.
 
 ## Referral
 
+The ConneXions feature is implemented in the source under the referral area.
+The [static portability prototype](../non-angular-portability-proof.md) offers
+Search and Create navigation with simplified local view/edit. It does not
+implement referral actions or the production validation and eligibility rules.
+
 ### Routes
 
 - `/referral/search`

@@ -480,6 +480,45 @@
     return selectRows("SELECT phase, COUNT(*) AS count FROM tenancies GROUP BY phase ORDER BY phase");
   }
 
+  function connexionRows({ searchText = "", type = "all" } = {}) {
+    const text = searchText.trim();
+    return selectRows(
+      `SELECT id, reference_code AS referenceCode, contact, referrer, recipient, requirement,
+              connexion_type AS connexionType, details_json AS detailsJson
+       FROM connexions
+       WHERE (? = '' OR LOWER(reference_code || ' ' || contact || ' ' || referrer || ' ' ||
+              recipient || ' ' || requirement) LIKE ?)
+         AND (? = 'all' OR connexion_type = ?)
+       ORDER BY contact COLLATE NOCASE, id`,
+      [text, `%${text.toLowerCase()}%`, type, type],
+    );
+  }
+
+  function saveConnexion(draft) {
+    const now = new Date().toISOString();
+    const values = [draft.contact.trim(), draft.referrer.trim(), draft.recipient.trim(),
+      draft.requirement.trim(), draft.connexionType, JSON.stringify(draft), now];
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE connexions SET contact = ?, referrer = ?, recipient = ?, requirement = ?,
+           connexion_type = ?, details_json = ?, updated_at = ? WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The ConneXion no longer exists in the local database.");
+        return draft.id;
+      }
+      const nextId = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM connexions").nextId;
+      sql.run(
+        `INSERT INTO connexions (reference_code, contact, referrer, recipient, requirement,
+                                connexion_type, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-CX-${String(nextId).padStart(3, "0")}`, ...values.slice(0, 6), now, now],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -519,8 +558,26 @@
               (SELECT COUNT(*) FROM properties) AS properties,
               (SELECT COUNT(*) FROM activities) AS activities,
               (SELECT COUNT(*) FROM requirements) AS requirements,
-              (SELECT COUNT(*) FROM tenancies) AS tenancies`,
+              (SELECT COUNT(*) FROM tenancies) AS tenancies,
+              (SELECT COUNT(*) FROM connexions) AS connexions`,
     );
+  }
+
+  function seedConnexions() {
+    const timestamp = "2026-01-15T12:00:00.000Z";
+    [
+      { contact: "Alex Example", referrer: "Avery Demo", recipient: "Morgan Demo", requirement: "Sampletown property search", connexionType: "connexion" },
+      { contact: "Jamie Sample", referrer: "Client Services Demo", recipient: "Jordan Example", requirement: "Example City office space", connexionType: "cs-connexion" },
+      { contact: "Taylor Demo", referrer: "Morgan Demo", recipient: "Avery Demo", requirement: "Sample lettings enquiry", connexionType: "connexion" },
+    ].forEach((item, index) => {
+      sql.run(
+        `INSERT INTO connexions (reference_code, contact, referrer, recipient, requirement,
+                                connexion_type, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-CX-${String(index + 1).padStart(3, "0")}`, item.contact, item.referrer, item.recipient,
+          item.requirement, item.connexionType, JSON.stringify(item), timestamp, timestamp],
+      );
+    });
   }
 
   function seedTenancies() {
@@ -971,6 +1028,39 @@
       }
     }
 
+    if (version < 5) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE connexions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            contact TEXT NOT NULL,
+            referrer TEXT NOT NULL,
+            recipient TEXT NOT NULL DEFAULT '',
+            requirement TEXT NOT NULL DEFAULT '',
+            connexion_type TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX connexions_type_idx ON connexions(connexion_type);
+        `);
+        seedConnexions();
+        sql.run("PRAGMA user_version = 5");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -995,6 +1085,8 @@
       saveTenancySearch,
       deleteTenancySearch,
       tenancyReport,
+      connexionRows,
+      saveConnexion,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -1009,6 +1101,7 @@
         sql.run("DELETE FROM requirement_saved_searches");
         sql.run("DELETE FROM tenancies");
         sql.run("DELETE FROM tenancy_saved_searches");
+        sql.run("DELETE FROM connexions");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
@@ -1016,6 +1109,7 @@
         seedActivities();
         seedRequirements();
         seedTenancies();
+        seedConnexions();
       }),
     });
   }

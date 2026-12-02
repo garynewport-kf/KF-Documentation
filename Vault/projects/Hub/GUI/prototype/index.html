@@ -246,6 +246,15 @@
       let tenancyFormError = "";
       let tenancySaveMode = "created";
       let selectedTenancyId = null;
+      let connexionCriteria = { searchText: "", type: "all" };
+      let connexionSearchState = "idle";
+      let connexionSearchResults = [];
+      let connexionSearchError = "";
+      let connexionDraft = createConnexionDraft();
+      let connexionFormState = "editing";
+      let connexionFormError = "";
+      let connexionSaveMode = "created";
+      let selectedConnexionId = null;
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -356,6 +365,9 @@
           "tenancy-form": tenancyFormState === "saved" ? `Tenancy ${tenancySaveMode}` : tenancyDraft.id ? "Edit demo tenancy" : "Create demo tenancy",
           "tenancy-view": "Tenancy details",
           "tenancy-reports": "Tenancy reports",
+          "connexion-search": "ConneXion search",
+          "connexion-form": connexionFormState === "saved" ? `ConneXion ${connexionSaveMode}` : connexionDraft.id ? "Edit ConneXion" : "Create ConneXion",
+          "connexion-view": "ConneXion details",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -377,14 +389,16 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form"].includes(activePage)) {
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form"].includes(activePage)) {
           try {
             if (activePage === "activity-search") renderActivitySearch(page);
             else if (activePage === "activity-create") renderActivityAdd(page);
             else if (activePage === "requirement-search") renderRequirementSearch(page);
             else if (activePage === "requirement-create") renderRequirementAdd(page);
             else if (activePage === "tenancy-search") renderTenancySearch(page);
-            else renderTenancyForm(page);
+            else if (activePage === "tenancy-form") renderTenancyForm(page);
+            else if (activePage === "connexion-search") renderConnexionSearch(page);
+            else renderConnexionForm(page);
           } catch (error) {
             if (!(error instanceof PrototypeFormError)) throw error;
             setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
@@ -395,6 +409,7 @@
         else if (activePage === "tenancy-saved-searches") renderTenancySavedSearches();
         else if (activePage === "tenancy-view") renderTenancyView();
         else if (activePage === "tenancy-reports") renderTenancyReports();
+        else if (activePage === "connexion-view") renderConnexionView();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -410,7 +425,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -496,7 +511,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -1709,6 +1724,131 @@
           setStatus(panel, `Could not load local tenancy summary: ${error.message}`, "error");
         }
         panel.append(button("Refresh summary", "secondary-button", render));
+        content.append(panel);
+      }
+
+      function connexionTypes() {
+        return contract.pageContracts.find(item => item.id === "connexion-form").portabilityFixture.types;
+      }
+
+      function connexionTypeLabel(type) {
+        return connexionTypes().find(item => item.id === type)?.label || type;
+      }
+
+      function renderConnexionSearch(page) {
+        content.append(renderContractForm(page.prototypeForm, connexionCriteria, {
+          searchTypes: [{ id: "all", label: "All illustrative types" }, ...connexionTypes()],
+        }, {
+          search: runConnexionSearch,
+          create: () => navigateTo("connexion-form"),
+        }));
+        const results = section("ConneXion search results", "card");
+        if (connexionSearchState === "idle") {
+          results.append(element("p", "Search synthetic ConneXions in browser-local SQLite."));
+        } else if (connexionSearchState === "error") {
+          setStatus(results, connexionSearchError, "error");
+        } else if (connexionSearchState === "empty") {
+          results.append(element("p", "No local demo ConneXions matched these criteria."));
+        } else {
+          results.append(element("p", `${connexionSearchResults.length} local result${connexionSearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          connexionSearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.contact));
+            summary.append(element("span", `Referrer: ${item.referrer} · Recipient: ${item.recipient || "Not specified"}`));
+            summary.append(element("span", `${item.referenceCode} · ${connexionTypeLabel(item.connexionType)}`));
+            summary.append(element("span", `Requirement: ${item.requirement || "Not specified"}`));
+            row.append(summary, button("View ConneXion", "secondary-button", () => navigateTo("connexion-view", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+      }
+
+      function runConnexionSearch() {
+        try {
+          connexionSearchResults = localDatabase.connexionRows(connexionCriteria);
+          connexionSearchState = connexionSearchResults.length ? "data" : "empty";
+          connexionSearchError = "";
+        } catch (error) {
+          connexionSearchState = "error";
+          connexionSearchError = `Local SQLite ConneXion search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function createConnexionDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          contact: details.contact || "",
+          referrer: details.referrer || "",
+          recipient: details.recipient || "",
+          requirement: details.requirement || "",
+          connexionType: details.connexionType || "",
+        };
+      }
+
+      function renderConnexionForm(page) {
+        if (connexionFormState === "saved") {
+          const panel = section("Local SQLite save result", "card");
+          panel.append(element("p", `ConneXion ${connexionSaveMode} in local SQLite. The change is saved in this browser.`));
+          panel.append(button("View this ConneXion", "secondary-button", () => navigateTo("connexion-view", connexionDraft)));
+          panel.append(button("Edit this ConneXion", "secondary-button", () => navigateTo("connexion-form", connexionDraft)));
+          panel.append(button("Create another ConneXion", "secondary-button", () => navigateTo("connexion-form")));
+          panel.append(button("Return to ConneXion Search", "secondary-button", () => navigateTo("connexion-search")));
+          content.append(panel);
+          return;
+        }
+        content.append(renderContractForm(page.prototypeForm, connexionDraft, { types: connexionTypes() }, {
+          cancel: () => connexionDraft.id ? navigateTo("connexion-view", connexionDraft) : navigateTo("connexion-search"),
+          save: submitConnexionForm,
+        }, { isEdit: Boolean(connexionDraft.id), busy: connexionFormState === "saving" }));
+        if (connexionFormState === "error") setStatus(content, connexionFormError, "error");
+        if (connexionFormState === "saving") setStatus(content, "Saving the ConneXion to local SQLite…");
+      }
+
+      async function submitConnexionForm() {
+        const draft = connexionDraft;
+        const mode = draft.id ? "updated" : "created";
+        connexionFormState = "saving";
+        connexionFormError = "";
+        render();
+        try {
+          draft.id = await localDatabase.saveConnexion(draft);
+          refreshDatabaseStatus(`ConneXion ${mode} in local SQLite.`);
+          if (connexionDraft !== draft) return;
+          connexionSaveMode = mode;
+          connexionFormState = "saved";
+        } catch (error) {
+          if (connexionDraft !== draft || activePage !== "connexion-form") {
+            showDatabaseError(`Local SQLite ConneXion save failed: ${error.message}`);
+          }
+          if (connexionDraft !== draft) return;
+          connexionFormState = "error";
+          connexionFormError = `Local SQLite ConneXion save failed: ${error.message}`;
+        }
+        if (activePage === "connexion-form") render();
+      }
+
+      function renderConnexionView() {
+        const panel = section("Local ConneXion details", "card");
+        try {
+          const item = localDatabase.connexionRows().find(row => row.id === selectedConnexionId);
+          if (!item) throw new Error("The demo ConneXion no longer exists in the local database.");
+          panel.append(element("p", "Synthetic details only. Referral actions, statuses, eligibility, rewards and linked entities are not implemented.", "muted"));
+          [
+            ["Reference", item.referenceCode], ["Contact", item.contact], ["Referrer", item.referrer],
+            ["Recipient", item.recipient || "Not specified"], ["Requirement", item.requirement || "Not specified"],
+            ["Illustrative type", connexionTypeLabel(item.connexionType)],
+          ].forEach(([label, value]) => panel.append(element("p", `${label}: ${value}`)));
+          panel.append(button("Edit ConneXion", "secondary-button", () => navigateTo("connexion-form", item)));
+        } catch (error) {
+          setStatus(panel, `Could not load local ConneXion: ${error.message}`, "error");
+        }
+        panel.append(button("Return to ConneXion Search", "secondary-button", () => navigateTo("connexion-search")));
         content.append(panel);
       }
 
@@ -3193,6 +3333,12 @@
         }
         if (pageId === "tenancy-view") selectedTenancyId = candidate ? candidate.id : null;
         if (pageId === "tenancy-saved-searches") tenancySavedSearchError = "";
+        if (pageId === "connexion-form") {
+          connexionDraft = createConnexionDraft(candidate || {});
+          connexionFormState = "editing";
+          connexionFormError = "";
+        }
+        if (pageId === "connexion-view") selectedConnexionId = candidate ? candidate.id : null;
         activePage = pageId;
         editing = false;
         if (pageId === "requirement-search" && requirementSearchState !== "idle") {
@@ -3201,6 +3347,10 @@
         }
         if (pageId === "tenancy-search" && tenancySearchState !== "idle") {
           runTenancySearch();
+          return;
+        }
+        if (pageId === "connexion-search" && connexionSearchState !== "idle") {
+          runConnexionSearch();
           return;
         }
         render();

@@ -12,10 +12,11 @@ and Create flows. The Activities menu provides Search and a representative
 Create/Edit form. The Requirements menu offers Search, saved searches,
 representative Create/Edit, and a local status summary. The Tenancies menu
 offers Search, saved searches, and a local summary, with a prototype-only
-create action and simplified view/edit screens. Contact, Company, Property, Activity, Requirement, and Tenancy response/lookup
-scenarios are synthetic fixtures; the proof is not a replacement GUI and does
+create action and simplified view/edit screens. The ConneXions menu offers
+Search and Create with simplified view/edit. Response and lookup scenarios
+are synthetic fixtures; the proof is not a replacement GUI and does
 not persist real business data. Synthetic contacts, companies, properties,
-activities, requirements, tenancies, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
+activities, requirements, tenancies, ConneXions, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
 browser. Create/update operations and dashboard layout changes persist locally
 in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
@@ -54,9 +55,14 @@ Reports counts rows by demo phase rather than providing production reports.
 Demo phases are not production statuses, and the form does not implement
 progression, renewal, termination, compliance, or integrations.
 
+ConneXion Search filters synthetic local referral records by text and
+illustrative type. Create, view, and edit persist local text fixtures. No
+status transitions, referral actions, reward calculations, linked entities,
+CDD, authorization, or production referral validation are implemented.
+
 ### Declarative forms
 
-The Activity, Requirement, and Tenancy search and create/edit forms are contract-driven.
+The Activity, Requirement, Tenancy, and ConneXion search and create/edit forms are contract-driven.
 Their `prototypeForm` definitions contain a JSON Schema for the form data and
 a separate layout with fields, option-source names, and named actions. A
 shared renderer builds the controls and buttons and validates on submission;
@@ -77,7 +83,7 @@ the contract structure; it is not loaded by the prototype at runtime.
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 22 referenced operation IDs
+  parses with 856 paths and 953 operations; all 25 referenced operation IDs
   resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
@@ -106,7 +112,11 @@ the contract structure; it is not loaded by the prototype at runtime.
   save/open/delete, local report counts, reset, and a 390px viewport. The
   database test covers upgrading a version-3 snapshot with existing edits and
   saved requirements criteria, and tenancy write, filter, and reset behavior:
-  `node --test Vault\projects\Hub\GUI\tests\tenancy-database.test.cjs`.
+  `node --test Vault\projects\Hub\GUI\tests\prototype-database.test.cjs`.
+  ConneXion browser checks exercised search, type filtering, empty results,
+  required fields, create/view/edit, reload persistence, and a 390px viewport.
+  The database test also covers upgrading a version-4 snapshot with tenancy
+  edits and saved searches, plus ConneXion writes, filtering, and reset.
   The declarative Activity forms were also checked for contract-driven labels,
   actions and length constraints, invalid names and enum values, and visible
   rejection of unsupported schema keywords and invalid patterns. The data
@@ -161,6 +171,10 @@ the contract structure; it is not loaded by the prototype at runtime.
   business entities; requiredness, dates, amounts, and phases are illustrative.
   No production tenancy status, lease, compliance, progression, renewal,
   termination, or reporting behavior is claimed.
+- ConneXion Search and create/update use local SQLite only. Contact, referrer,
+  recipient, and requirement are unlinked synthetic text; the type identifiers
+  and form requiredness are prototype fixtures. Production action, status,
+  source, reward, role, and CDD behavior remains unimplemented.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -176,7 +190,7 @@ the contract structure; it is not loaded by the prototype at runtime.
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
-  Activity, Requirement, and Tenancy Search and Create flows. Property lookups, map/geocoding, full
+  Activity, Requirement, Tenancy, and ConneXion Search and Create flows. Property lookups, map/geocoding, full
   conditional property/activity schemas, and API responses remain runtime
   dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local
