@@ -42,6 +42,44 @@ The first-pass form structure is in
 - Breaks and reviews.
 - Parking, alarm, additional clauses, keys, and progression charges.
 
+### Selected lease, rent, break and review reconciliation
+
+This is a source trace of selected create/edit controls, not an exhaustive
+Tenancy contract or a live test. Configuration is resolved at runtime. The
+create and update handlers call `AttributeValidator` for their page and tenancy
+type; it skips fields resolved as UI-hidden, API-hidden or read-only. Thus the
+metadata rules below are not unconditional server checks.
+
+| Field or variant | Angular behavior | Server evidence and limits |
+|---|---|---|
+| Commercial agreement type | The form uses runtime configuration and reloads it when the agreement type changes. | Create/update metadata defaults to SubLease with a head lease, otherwise Lease. A head lease allows SubLease or Assignment; without one, Lease, Managed Lease, Licence Agreement and PreLet are also allowed. Whether the metadata default is applied to the model in every entry path remains unverified. |
+| Lease commencement, expiry and period | The shared control receives the head-lease expiry as its maximum. It applies the configured period default only for a non-commercial tenancy when no period is already selected. | Metadata requires commencement for non-commercial tenancies. Expiry is required for non-commercial tenancies except Assured Periodic Tenancy, for which expiry and period type are read-only. Configured expiry validation requires it after commencement and no later than head-lease expiry. The configured period default is Months. |
+| Lease term calculations | Changing commencement or expiry recalculates terms. Entering a term calculates expiry from commencement: weeks add seven days per week; months add the number of months and subtract one day. Commercial term input is in years and is converted to months. A falsy term takes an early-return path; its effect on the remaining fields needs runtime verification. | The command carries lease dates and period type, rather than the calculated term as an independent lease-date field. These client calculations are not evidence of an equivalent server calculation. |
+| Commercial annual and per-area agreed rent | On per-area changes, the client requires annual rent for a non-third-party agency when either bound is missing; both bounds are required when annual rent is absent or either bound is supplied. Configuration is also reloaded after annual-rent changes. | Update metadata uses the same requiredness predicates. Create metadata exempts tenancies from a lease-advisory activity. Configured values must be positive, bounds ordered and per-area units valid. Third-party agency is exempt from these requiredness predicates, not necessarily every other validation. |
+| Residential agreed rent per period | The shared period control binds weekly, monthly and yearly amounts. | Configured fields require all three for a non-third-party agency, require positive values and validate conversion to monthly. These checks remain subject to resolved field state. |
+| Break date and type | The add action requires commencement and expiry. The panel marks date and type required; date is active for commercial and inactive for non-commercial. Commercial type choices are Tenant, Landlord, Mutual and Unknown; non-commercial choices replace Unknown with Tenant Business and Tenant Brexit. The non-commercial panel checks type uniqueness across new and existing breaks. | The break mapper separately checks duplicate types for non-commercial tenancies. Configured item validation checks dates inclusively within the lease when both dates exist. Break and review metadata also attaches an `EmptyValidator` when either lease date is absent; the effective behavior in each resolved configuration needs verification. |
+| Break notice, penalty and rolling | Non-commercial notice date is marked required but inactive, while commercial notice date is hidden. Notice frequency metadata defaults to Months; frequency and notice-after controls are hidden for commercial. Penalty and rolling controls are configured only for commercial. The helper calculates notice and break dates from commencement and notice periods when its input conditions are met. | The submitted break command carries periods, frequencies, date, type, penalty and rolling flag, but not notice date. The mapper assigns breaks; the traced item validator adds only the lease-date range check. Other server paths and field authorization remain to be checked. |
+| Manual review date and type | The add action requires both lease dates. Date and type are marked required, with existing and newly selected dates supplied as forbidden dates. Non-commercial choices are RPI and Fixed; commercial has a broader list. New review objects are initialized with OMV Upward Only even though it is not in the non-commercial manual choice list; effective selection and validation require runtime verification. | Metadata checks unique review dates and applies the inclusive lease-date range validator when both bounds exist, subject to resolved field state. |
+| Review rent, term and Zone A | Weekly/monthly/yearly review rent and term are configured for non-commercial only; Zone A is configured for retail property. | The configured commercial item validator requires all three rents to be null. For non-commercial reviews it checks non-negative supplied rents, consistency of weekly/yearly with monthly, and a positive supplied term. The mapper sets Zone A to null for non-retail assets. |
+| Review generation | Manual mode is initial. Generator selection is active only for a new panel with no existing reviews and an expiry more than one year after commencement. Generation adds 1, 3 or 5 years to commencement repeatedly, stopping before expiry, and emits the generated reviews to the parent. | This is client-side generation, not proof of persistence; the resulting reviews still pass through the applicable save path and metadata. No generation or save was exercised. |
+| Review actions and roles | The read-only review table exposes its context-menu column for non-commercial tenancies to the Renewals Progressor when neither party is marked as not renewing. Editable tables have a separate context menu unless a party is not renewing. | These are client presentation gates, not proof of server authorization. Execute-review, renewal, delete and email permissions and their separate endpoints require further reconciliation. |
+
+Break and review panel Apply updates the parent form's in-memory lists; it is
+not itself evidence of a successful save. The create handler invokes both
+relationship mappers after attribute validation. The separate
+`TenancyDatesValidator` is used by the traced duplicate-tenancy and end-date
+handlers; its overlap checks have not been established for ordinary
+create/update.
+
+Sources: Angular `tenancy/tenancy-edit/`, `tenancy/breaks-panel/`,
+`tenancy/breaks/`, `tenancy/reviews-panel/`, `tenancy/reviews/`,
+`common/attributes/tenancy-lease-date/` and `common/helpers/tenancy-breaks-helper.ts`;
+server `AttributeConfiguration/EntityConfigurations/TenancyControlsConfiguration.cs`,
+`AttributeConfiguration/Common/AttributeValidator.cs`,
+`Tenancy/Commands/DateWithinLeasePeriodValidator.cs`,
+`UpdateTenancyBreakValidator.cs`, `UpdateTenancyReviewValidator.cs`, create
+and update handlers, and `Tenancy/CommandHandlers/Relations/` mappers.
+
 ## View and progression
 
 The tenancy view supports related parties, property/activity context,
