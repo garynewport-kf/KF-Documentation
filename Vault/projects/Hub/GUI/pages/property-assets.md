@@ -145,14 +145,48 @@ Sources: Angular `property/property-add-edit/`,
 
 ### Routes
 
-- phase overview;
-- related activity.
+- phase list and preview are embedded in the Development view;
+- `/phase/:phaseId/development/:developmentId/activity/add` opens the
+  phase-context overview-activity creation flow.
 
 ### Regions
 
-- phase identity and status;
-- parent development/building relationship;
-- related activities and property records.
+- phase cards with identity, dates, unit count and price;
+- add/edit and preview side panels;
+- related overview-activity links.
+
+### Phase panel and server reconciliation
+
+The Development view supplies the parent ID to the phase list. These are
+checked-in source observations, not live persistence or access tests.
+
+| Field or behavior | Client source | Selected server source |
+|---|---|---|
+| Name | Required; maximum 128 characters. New models start with no name. | The create/update base validator requires a nonempty name of length 1–128. |
+| Launch and completion dates | Optional date controls, initialized to null on create. The panel config declares no relationship between the two dates. | Both are nullable command fields; the Phase base validator declares no date-order rule. Other layers and actual input parsing remain unverified. |
+| Comment | Optional rich-text editor; schema maximum 25,000 characters, initial value null. | The base validator specifies length 0–25,000 and the Phase mapper sanitizes the HTML. Check actual sanitized output and any other validation separately. |
+| Currency and price range | Currency is not marked required; the enum selector hides its empty option. New phases use the current user's currency; edit uses the stored currency or falls back to the current user's currency when absent. Both price endpoints are optional and initially null. The shared range template applies default nonnegative, less-than-10^15 and two-decimal validators; its minimum input binds the maximum input as `max`. | The command carries currency and both prices in asset details. The traced Phase base validator has no currency, price-range or cross-field rules. Do not infer server acceptance from this alone. |
+| Hide on web / coming soon | Optional checkbox controls; a new asset-details model does not explicitly initialize either flag. Edit uses stored values. | Both nullable values are included in asset details; the traced Phase base validator does not impose a required value. Verify actual control defaults and downstream publication. |
+| Main image and name | At most one uploaded file is allowed; size comes from runtime gallery configuration. The upload control loads allowed extensions using Marketing Photograph configuration even for a Phase, but submits the Phase Main Photograph document type. Image name appears when an image is loaded/uploaded and has a 200-character client maximum. Removing the image clears the name. | On create, a supplied image's Phase document type is checked. Update adds, soft-deletes or replaces an image according to presence and external-document ID. When the external ID is unchanged, the traced update handler has no explicit image-name update branch; verify editing a name without replacing the image. Phase command validators do not themselves specify an image-name length. |
+| Parent and concurrency | Add opens a fresh model; edit copies the card values and version. The development ID is supplied by the containing list and the URL. | Create checks that the Development exists and is visible; update checks both entities and fetches the phase under that Development, then maps the version. These checks do not prove all endpoint authorization or live conflict behavior. |
+| Save and feedback | Normal Save runs the shared form-summary validation and is disabled while busy. Successful create/edit updates the phase list and emits an audit-refresh event; edit also refreshes latest asset views. The error handler displays and rethrows errors, but the subscription teardown closes the panel on completion **or error**. | Create/update save the database before moving a new image from temporary storage and publishing its resize event. Actual failure recovery and transaction boundaries require verification; a failed response does not by itself prove nothing persisted. |
+| Preview and list | The list shows a loading spinner or empty state and orders cards by creation time. The context menu opens preview, edit, removal and phase-context activity creation; related activities load on first menu opening. Preview shows resolved statuses, dates, comment, price, flags and image name. | The list query returns Development phases with details, images and unit counts. The preview query resolves asset statuses and an image thumbnail. These observations do not establish live data freshness. |
+| Delete | The user must confirm; the request includes the displayed phase version. On success the client removes the card. | The handler finds the phase under the supplied Development, checks visibility, rejects it when the activity repository finds an Activity whose asset ID is the phase ID, then marks it deleted, maps the version, saves, audits and publishes a deletion event. Repository filters and event delivery are not verified here. |
+
+```gherkin
+Scenario: Deleting a phase with an associated activity
+  Given the activity repository finds an activity whose asset ID is the phase ID
+  When the Phase delete validator runs
+  Then it rejects the deletion
+```
+
+Sources: Angular `phase/phase.module.ts`, `phase/phase-list-control/`,
+`phase/phase-add-edit-panel/`, `phase/preview-panel/`,
+`common/components/activity/marketing/main-image-upload/` and
+`common/attributes/price-range-control/`; server `PhaseController.cs`,
+`Phase/Commands/`, `Phase/CommandHandlers/`, `Phase/PhaseHelpers/`,
+`Phase/PhaseMapperProfile.cs` and `Phase/QueryHandlers/`. No create, edit,
+image upload or deletion was executed for this trace.
 
 ## Portfolio
 

@@ -17,7 +17,7 @@ evidence only.
 | `/building` | Building | Add/edit, view, related activity | Authenticated |
 | `/estate` | Estate | Edit, view | Authenticated |
 | `/tenancy` | Tenancy | Search, edit, view, progression | Authenticated |
-| `/phase` | Phase | Overview and related activity | Authenticated |
+| `/phase` | Phase | Nested phase-context activity creation; phase list/edit/preview are embedded in Development | Authenticated |
 | `/pitch` | Pitch | Search, add, edit, view | Authenticated |
 | `/instruction` | Instruction | Search, add, edit, view | Authenticated |
 | `/offer` | Offer | Add/edit, view | Authenticated |
