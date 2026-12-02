@@ -248,8 +248,10 @@ the contract structure; it is not loaded by the prototype at runtime.
 - Product must review role/service-line outcomes and required empty/error copy
   page by page. Current desktop Edge and Chrome and WCAG 2.2 AA are approved
   targets; detailed coverage and conformance testing remain open.
-- The API snapshot is local-development evidence and must be compared with the
-  approved target API before implementation.
+- The snapshot matches the user-selected local Swagger definition; it remains
+  local-development evidence and must be compared with the production or
+  future target API when that contract is available. See the
+  [API comparison](./api-interaction-contract.md#comparison-with-the-selected-target).
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
   Activity, Requirement, Tenancy, ConneXion, Pitch, Instruction and Marketing List flows, plus local report summaries. Property lookups, map/geocoding, full

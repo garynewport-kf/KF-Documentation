@@ -136,7 +136,12 @@ specimen delivered; page approval and browser/accessibility verification remain 
   error contracts, using an OpenAPI contract or an equivalent portable schema.
   **Local-development OpenAPI v1 snapshot recorded** in
   [`openapi.v1.json`](../GUI/specification/openapi.v1.json); it is not a
-  production contract.
+  production contract. It matches the user-selected local Swagger definition;
+  compare again against a production or future target when available.
+- Complete field-by-field conditional visibility, requiredness, defaults and
+  role variants across all pages and child controls. Selected rules are
+  recorded in the [P2 catalogue](../GUI/p2-field-catalogue.md#traced-form-conditions);
+  extraction is not yet complete.
 - Represent contact duplicate-check and add behavior, including the
   `SearchSelect` → `SearchStrongMatch` → `CreateContact` operation sequence.
   **Source-derived route contracts added; the rebuilt local UI now renders

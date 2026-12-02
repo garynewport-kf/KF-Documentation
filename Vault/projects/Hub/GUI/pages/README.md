@@ -83,9 +83,11 @@ module.
 `Pending` means the source has not yet been converted into a stable vault
 contract. It does not mean that the source feature is absent.
 
-`Yes*` means the source-derived P2 contract is complete and runtime-provided
-values are explicitly represented as configuration/API dependencies. It does
-not claim that those runtime values are hard-coded into the vault.
+For P2, `Yes*` means field families and configuration/API dependencies are
+catalogued; it does not mean every conditional field, requiredness rule,
+default or role variant has been extracted. The
+[P2 catalogue](../p2-field-catalogue.md#traced-form-conditions) records
+selected traced conditions and the remaining completeness boundary.
 
 Dashboard P2 now includes the source-derived role/service-line rules, layout
 editing behavior, runtime option dependencies, and the live authenticated

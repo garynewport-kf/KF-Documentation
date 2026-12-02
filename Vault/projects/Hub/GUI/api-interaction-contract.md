@@ -7,6 +7,20 @@ and 953 operations. The snapshot removes its local `host` and `schemes` so
 clients use a configured API root; it is not a production-approved API
 contract.
 
+## Comparison with the selected target
+
+On 2026-12-02, the user selected the local Swagger UI at
+`http://localhost:4200/api/swagger/ui/index#`. Its underlying
+`/api/swagger/docs/v1` document was compared with the checked-in snapshot.
+Both are Swagger 2.0 with `/api` as the base path. All 856 paths, 953
+method/path operations, and 1,586 definitions match structurally, including
+their nested contents. After excluding host and schemes, the only other
+top-level difference is the snapshot's two added `info` provenance fields.
+
+This compares two descriptions of the local development build; it does not
+establish that a production or future target API is approved or equivalent.
+Repeat the comparison against that target when its contract is available.
+
 ## Request model
 
 The UI constructs requests from:

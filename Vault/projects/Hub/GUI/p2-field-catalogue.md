@@ -26,7 +26,7 @@ server validation
 role/context dependency
 ```
 
-## Complete source schema families
+## Source schema field families
 
 ### Activity
 
@@ -145,6 +145,51 @@ The source-derived conditions include:
   workflow state makes the relationship immutable;
 - status panels and required fields are determined by server state validation.
 
+### Traced form conditions
+
+These are source-derived rendering gates, not product approval. A parent
+section gate and the shared control's runtime configuration can further
+restrict a control. Visibility alone does not establish requiredness.
+
+| Page and field/section | Source-derived condition |
+|---|---|
+| Contact create: fair-processing notice | Rendered outside the Middle East user context; the contact-consent control is separately gated by contact-consent mode. |
+| Company create/edit: holding company | The holding-company section is rendered for non-funds; the edit form places the verified-KF-entity control in that section. Company CDD validity sections in edit are gated by CDD team membership. |
+| Property add/edit: agency type, external address, estate properties, developer, manager, and estimated completion date | Each is gated by its corresponding `config` entry. Agents are nested inside the configured manager section. |
+| Property add/edit: area and building breakdown | Area breakdown requires commercial context and `config.areaBreakdown`; building breakdown requires update mode and `config.buildingBreakdown`. |
+| Property add/edit: division switch | In create mode it is disabled for a building linked to a development; in update mode it is disabled for a development. Other create/update cases enable it. |
+| Activity add/edit: main form, NDA expiry | Main form requires an activity property type and configuration. Within the configured header, NDA expiry is rendered when `activity.isNda` is true; its control also receives configuration. |
+| Activity add/edit: match and pipeline flags | Development pipeline, include-in-matches, exclude-from-auto-matches, resale and relet controls are each gated by their configuration entry. |
+| Requirement add/edit: tenure | Requires configuration and either (a) budget price per annum, minimum lease remaining, net initial yield or WAULT configured and a commercial-investment or non-commercial type, or (b) commercial-agency type with budget rent, budget rent per annum or budget price per annum configured. |
+| Requirement add/edit: NDA and matching flags | NDA expiry is rendered when `requirement.isNda` is true and also receives its runtime configuration. Do-not-match, auto-match, confidentiality and CDD-document visibility controls are separately configuration-gated. |
+| Requirement add/edit: applicants and fees | Applicants use different placement for residential purchase versus other requirement types, gated by `requirement_Applicants`. The fee value/comment section is placed separately for residential purchase versus other types, and requires at least one of the corresponding configuration entries. |
+| Tenancy edit: landlord future plans | Inside the non-commercial basic-information section, future plan, confirmation date and note are shown in edit mode when their respective schemas exist; each control also receives its configuration. |
+| Tenancy edit: relationship fee splits | Agent, department and sub-agent split sections require both the corresponding non-empty relationship list and the relevant configuration entry. |
+| Offer add/edit: amount | Inside the visible offer-details section, configured minimum without maximum uses a single amount control; configured minimum and maximum use a range control. |
+| Instruction edit: framework and CDD reason | Framework type appears when the public-sector-client answer is Yes; framework name appears when the framework type is Yes. CDD-not-required reason appears for Not Required or Sanctions Only due-diligence levels. Each control also receives configuration. |
+| Pitch edit: create-instruction action | The action is available when the selected pitch result equals the Successful result; otherwise the ordinary Save button is rendered. |
+| Referral edit: registration instruction | With the history section present, the mode selector requires an active registration-system configuration and a system other than Working Life/SAP or Other. Instruction selection appears for Working Life/SAP or entity mode outside Other; the reference input appears for non-SAP text mode or Other. System availability also gates the system selector. |
+| Referral edit: fee split agreed | Requires the referral fee-split helper to permit it and either a selected linked instruction or a populated visible reference. |
+| Marketing List edit: subscription label | The publication-event subscription label is rendered when the list has a publication-event name. |
+| Reports: viewer | The report iframe is rendered only when a report path URL exists and the iframe has not been disposed. |
+| Preferences: Activity sort and Tenancy notifications | Activity search sort preference is rendered for residential users; the Tenancy progression notification section is rendered when its configuration is not hidden. Controls still use their schemas and configuration. |
+
+Sources: `contact/contact-add/contact-add.component.html`;
+`company/company-add/company-add.component.html` and
+`company/company-edit/company-edit.component.html`;
+`property/property-add-edit/property-add-edit.component.html` and
+`.component.ts`; `activity/activity-add-edit-common/activity-add-edit-common.component.html`;
+`requirement/requirement-add-edit/requirement-add-edit.component.html` and
+`.component.ts`; `tenancy/tenancy-edit/tenancy-edit.component.html`;
+`offer/offer-add-edit/offer-add-edit.component.html`;
+`instruction/instruction-edit/instruction-edit.component.html`;
+`pitch/pitch-edit/pitch-edit.component.html` and `.component.ts`; and
+`referral/referral-edit/referral-edit.component.html` and `.component.ts`;
+`marketing-list/marketing-list-edit/marketing-list-edit.component.html`;
+`report/report-view/report-view.component.html`; and
+`preferences/preferences.component.html`,
+all under `src/app/` in the Angular source.
+
 ## Validation catalogue
 
 - Text controls enforce schema maximum lengths and preserve character counts.
@@ -159,11 +204,11 @@ The source-derived conditions include:
 
 ## P2 completion boundary
 
-P2 is complete from the available source evidence when the replacement uses
-this catalogue plus runtime schema/configuration and API edit-data responses.
-Runtime values are not omitted; they are explicitly modelled as dependencies.
-P2 does not require the replacement to hard-code values that the current
-application intentionally obtains at runtime.
+This catalogue records field families and selected traced conditions, not a
+complete field-by-field P2 specification. Additional page and child-control
+conditions, defaults, requiredness, role variants and validation still need
+extraction. Runtime schema/configuration and API edit-data responses are
+dependencies; their values must not be invented or hard-coded.
 
 ## Source evidence
 
