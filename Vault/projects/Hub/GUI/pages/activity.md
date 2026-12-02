@@ -63,6 +63,31 @@ agency, property context, and market. The shared field families are:
 - Terms-and-conditions and offer workflows.
 - Viewing and viewing-tour creation.
 
+### Party-list child control and server reconciliation
+
+This trace covers the Activity **view party list**, not all parties on the
+activity add/edit forms. It describes source configuration rather than
+approved access policy or live verification.
+
+| Field or behaviour | Client and server evidence |
+|---|---|
+| Add party | The shared party list offers contact/company selection; in commercial mode it also offers an undisclosed-party dialog. Activity view requests party metadata using the page type, activity service line and current command. The UI filters role choices using the returned allowed codes. |
+| Create role choices | Create metadata starts with editable roles configured for the service line, optionally limits them to roles allowing undisclosed parties, removes already-used single-entity roles and applies activity-specific exclusions. For example, Purchaser and Purchaser Agent are excluded except for the configured sale/vacant-possession cases; a user-defined instruction billing address excludes Billing Contact. Representing Landlord or Tenant excludes the corresponding agent role. |
+| Update role | Update metadata marks role read-only and defines an equality validator against the existing role. The shared attribute validator skips read-only fields, so this trace does not establish that the equality validator is executed by the Activity party handlers. Other enforcement remains to be verified. |
+| Server create/update validation path | Both Activity party handlers invoke the party validator and request **Update** attribute validation, including on create. Because Update metadata marks role read-only and the attribute validator skips read-only fields, do not assume the Create metadata's calculated role list is enforced by that particular validation call. Check other authorization, mapper and endpoint paths before concluding whether it can be bypassed. |
+| Party identity and duplicates | For a non-empty party command, the shared party validator checks the role and supplied contact, company and address entities. It checks uniqueness of contact/company/role against existing identified Activity parties, excluding the current party on update. It also invokes a separate address-and-phone check for Billing Contact. Activity and supplied contact visibility checks run in both handlers. |
+| Generic description | Metadata requires a generic description when neither contact nor company is supplied. When selected for attribute validation, it must be empty for non-commercial activities; for Capital Markets or Commercial Agency it has maximum length 255. The commercial undisclosed dialog uses the returned required flag and submits the selected role and additional fields. |
+| Undisclosed attributes | For commercial activities, configured head-office location on an undisclosed party is forbidden except for Vendor, Purchaser or Tenant; investor type is forbidden except for Vendor or Purchaser. Tenant type and subtype use the tenant-role rule. These fields are API-hidden for non-commercial activities, and attribute validation skips API-hidden fields; other server checks remain separate. |
+
+Source: `activity-view` component and template;
+`common/components/party-list/` component and template;
+`ActivityPartyControlsConfiguration.cs`, `PartyControlsConfigurationBase.cs`,
+`AttributeValidator.cs`, `GenericDescriptionValidator.cs`,
+`UndisclosedPartyAttributesValidators.cs`,
+`Activity/Helpers/ActivityPartyCommandValidator.cs`,
+`Common/BusinessValidators/BasePartyCommandValidator.cs`, and Activity party
+create/update handlers.
+
 ## View page
 
 The activity view assembles summary, status, parties, property information,

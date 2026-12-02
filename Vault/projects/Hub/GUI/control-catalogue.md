@@ -39,6 +39,32 @@ external address lookup, verification state, optional overwrite behavior, and
 read-only rendering. Country changes can trigger validation and address-change
 events. Some property variants include map/geolocation and preview behavior.
 
+For the shared edit control, country is required and defaults to the current
+user's default country when the address has none. The selected entity type and
+country resolve an Edit address form. Its configured rows and fields supply
+names, translated labels, order, column size, requiredness and regex; an
+optional caller schema supplies field length limits. Controls trim values and
+reject whitespace-only values when the input has a `required` attribute. A
+country change clears address lines, geographic position and
+address identifiers, loads the new form and emits a country-change event.
+External lookup values are copied only for fields present in that form, with
+overwrite behaviour controlled by the caller.
+
+The shared server `AddressValidator` checks that the address form exists and
+belongs to the submitted country. It rejects non-whitespace string fields not
+configured in the form, missing required values, inconsistent field
+definitions and non-empty values that do not match a configured regex. It uses
+case-insensitive `.NET Regex.Match`; parity with client pattern and whitespace
+handling requires separate testing. Property handlers also validate a supplied
+alternate address. This is not a claim that every address consumer invokes the
+same validator.
+
+The optional verification checkbox is enabled for Data Administrators. When
+an address line changes from its original value, the control clears address
+lookup keys and verification state; selecting the checkbox writes a timestamp.
+Consumers determine whether the checkbox is shown and whether an address is
+read-only.
+
 ### Attributes
 
 Property and requirement attributes are schema-driven. The control must

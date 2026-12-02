@@ -20,6 +20,30 @@ work surfaces in the main menu.
 - building list;
 - attachments and notes where available.
 
+### Development form variants
+
+The shared Property form selects a Development-specific client configuration.
+These are source observations, not complete Development API parity:
+
+| Field or group | Client configuration | Selected server checks |
+|---|---|---|
+| Agency | Required; Sole, Joint and Multiple allowed; Sole is the client configuration default. Changing agency rebuilds configuration. | Create, update and property-to-development conversion handlers validate against the same three agency codes. |
+| Manager | Required in the client. | Each of those handlers checks that the submitted manager user exists. |
+| Offices | Required in the client; selection opens in an edit panel. | The Development department mapper delegates to the shared mapper with managing-department-count validation disabled, so an empty office list is accepted by that mapper. Non-empty lists are checked for unique department IDs, department existence and valid supplied department-type IDs. Further rules outside that mapper are not ruled out. |
+| Agents | Required in client configuration for Joint or Multiple; nested under the manager section. Before create/update, the client clears agents for other agency types. | The handlers call an agents mapper; its complete requiredness and party rules are not reconciled here. |
+| Developer and estimated completion date | Configured without a client required flag. | Handlers pass developer to a party mapper; complete developer and date validation remain open. |
+| Address and characteristics | Characteristics are configured; external address lookup is configured only when the model has no property ID. | Create/update/conversion validate the main and supplied alternate address and call the characteristics mapper. Update also checks existing verified-address permissions; conversion is a separate path. |
+
+The client manager and office flags do not prove equivalent server
+requiredness. In particular, the office mapper allows an empty list even
+though the client marks offices required.
+
+Source: Angular `property-add-edit.config.ts`, template and component;
+`Development/CommandHandlers/CreateDevelopmentCommandHandler.cs`,
+`UpdateDevelopmentCommandHandler.cs`, `ConvertPropertyCommandHandler.cs` and
+`Relations/DevelopmentDepartmentsMapper.cs`;
+`Common/CommandHandlers/Relations/BaseDepartmentsMapper.cs`.
+
 ## Building
 
 ### Routes
