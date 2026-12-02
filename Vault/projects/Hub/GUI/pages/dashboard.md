@@ -120,7 +120,7 @@ verified. See [runtime dependencies](../runtime-dependencies.md).
 The Web Enquiry widget drill-down, notifications and activity leads control
 can open this side panel. The following is a source trace of the preview and
 its single-enquiry update path, not a live save or an authorization test. The
-separate drill-down `updateAll` endpoint is not covered by this table.
+separate drill-down `updateAll` endpoint is covered below.
 
 | Field or interaction | Client source | Server source and limits |
 |---|---|---|
@@ -154,6 +154,42 @@ Sources: Angular `web-enquiry/web-enquiry-preview-panel/`,
 `WebEnquiry/CommandHandlers/UpdateWebEnquiryCommandHandler.cs`. The checked-in
 handler unit tests cover selected empty-note and primary-enquiry clearing
 cases; they were not run as part of this documentation trace.
+
+## Web Enquiry drill-down and bulk assignment
+
+This source trace is distinct from the preview's single-enquiry update. No
+bulk assignment, endpoint permission test or live data change was performed.
+
+| Area | Source-derived behavior |
+|---|---|
+| Categories and scope | Counters cover New, In Progress, Fading and Actioned; the server adds Referred to Client Services for users whose department name matches the configured Client Services name. In Progress filters the Assigned status. My filters by assigned user; Team normally filters by current department. Client Services Team includes that department or unassigned departments, restricted to Vendor, Landlord or Referred to Client Services. |
+| Results and counts | The common query first excludes blank emails and non-primary enquiries (`ParentId` is non-null), applies scope and status, then takes the newest record per email. Counters and drill-down use this filter; a count therefore represents grouped results for that category, not necessarily every enquiry. The selected category starts from the widget, zero-count category buttons are disabled, and switching category resets the page and sorting. |
+| Tree and navigation | The paged result is enriched with related primary leads drawn from records matching emails in the page; the enrichment query is separate from the category/scope filter. Secondary-lead type icons come from records whose parent reference matches. The table supports paging and sorting; a row opens the preview. When the side panel is blocked, the row click requests a close confirmation instead. Related results and visibility should not be assumed to have the same filtering as the top-level rows. |
+| Selection | A row with a negotiator shows the name; otherwise it shows a checkbox. At least one checked parent or related row reveals the assignment controls. The bulk checkbox defaults to false. With bulk enabled, changing a row's selection sets the parent and its related rows to the same selection; toggling bulk alone does not run that selection handler. Changing away from New clears current selection and bulk state, but the template does not itself limit checkboxes to New. |
+| Assignee and submission | Apply is disabled without an assignee. The client recursively collects checked IDs from the currently loaded tree, sends the assignee ID and department ID, `version: 0` and the bulk flag to `PUT webEnquiry/updateAll`. A reload replaces the loaded tree, so cross-page selection retention is not established. Manual Cancel clears the assignee; the post-request reset clears selections and bulk state but does not clear the assignee. |
+| Update outcome | On success the client starts a drill-down reload. On both success and error it resets assignment selections and refreshes counters in `finalize`; errors are displayed by the shared handler. The API returns an OK response after the mediator call, not the handler's returned collection of affected IDs. Partial failure, refresh ordering and actual persistence remain unverified. |
+| Department check | For non-Client Services users, the handler rejects when any retrieved requested enquiry has a different assigned department. For Client Services its predicate uses `assignedDepartment != currentDepartment OR assignedDepartment != null`; because the current department is a non-nullable GUID, every retrieved enquiry satisfies one side. Thus the checked-in handler rejects a nonempty retrieved set for Client Services, unlike the preview's single-update condition. Global filters and deployed behavior have not been tested. |
+| Related expansion | With bulk enabled, the handler appends same-email or parent-reference matches from the current user's department, excluding IDs already in the request. It does this per requested ID without a distinct operation across appended results. Overlapping matches can therefore put the same ID into the list more than once; the later `ToDictionary` may fail before repository save. Assignment events are invoked in the loop before that dictionary is built, so event/transaction effects also need verification. |
+| Side effects and audit | For every item in the resulting list the handler sets assignee and department and increments call attempts, last-call time and last-called-by **regardless of the bulk flag**; it publishes an assignment event when the assignee differs. Old audit states are collected before related records are appended, and the audit loop iterates those old states, so appended-only records are not included in that explicit audit loop. |
+| Original assignment metadata | The handler compares `message.AssignedDepartmentId` with itself before recording an original department, so that branch cannot be true. If the assigned user resolves, it adds original-negotiator metadata using that resolved user's name. Verify intended semantics and downstream behavior; do not treat these observations as a live outcome. |
+
+```gherkin
+Scenario: Client Services submits a nonempty retrieved bulk-assignment set
+  Given the checked-in bulk handler identifies the user as Client Services
+  And at least one requested enquiry is retrieved
+  When the handler applies its department predicate
+  Then it rejects the update before processing the enquiries
+```
+
+Sources: Angular `dashboard/drill-downs/web-enquiry/` and
+`common/models/business/web-enquiry/web-enquiry-drill-down-view-model.ts`;
+server `WebEnquiry/Queries/WebEnquiryFilterConfiguration.cs`,
+`WebEnquiry/QueryHandlers/WebEnquiryDrillDownFilterQueryBuilder.cs`,
+`WebEnquiry/QueryHandlers/WebEnquiryDrillDownQueryHandler.cs`,
+`WebEnquiry/QueryHandlers/WebEnquiryWidgetQueryHandler.cs`,
+`WebEnquiry/CommandHandlers/UpdateAllWebEnquiryCommandHandler.cs` and
+`WebEnquiryController.cs`. Existing handler unit tests cover selected
+department rejection and audit behavior; they were not run for this trace.
 
 ## Portability prototype
 
