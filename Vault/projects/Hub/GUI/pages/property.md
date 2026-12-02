@@ -99,6 +99,70 @@ The property view combines summary, address/map, hierarchy, ownership,
 activities, attachments, marketing/publication, units, tenancies, and related
 records. Child pages preserve the selected property context.
 
+### Ownership panel and server reconciliation
+
+This is a selected source trace of the shared Ownership add/edit panel and
+its command handlers, not a complete contract for every entry point. The panel
+selects an asset service for Property, Building, Development or Estate;
+the nested contact-property component has additional context-specific
+behaviour. Neither live saves nor authorization have been tested.
+
+| Field or group | Client and server behaviour |
+|---|---|
+| Owners | The panel requires at least one contact or company. On create without an owner and outside sales activity, it opens a search-and-select dialog first; cancellation closes the panel. A preselected first owner is read-only in non-sales create. The command validator requires a non-empty owner collection and validates each party; the handler checks submitted contact, company and address IDs exist and rejects prospect-only contacts. |
+| Property, division and type | When shown, the property card is editable on create and required unless creating a property. A new-property form contains address, division and property type; division is required on create and type is required. New properties initially use Residential; available property types are fetched by country and division, then filtered for excluded codes and, unless already selected, Unknown. A building linked to a development disables property-type change. Other asset creation and address rules still apply. |
+| Ownership type | Required in the panel and command. Residential choices are Investment, Primary Residence and Secondary Residence; commercial choices are Investment and Owner Occupied. For an asset with an address, the handler also checks its division and the ownership type allowed for that division. |
+| Valuation | The checkbox is hidden unless the client user has the Valuations Parent role. On normal create, or on update when security validation is not bypassed, the handler checks a valuation-role child when the valuation flag is being changed. Client visibility and this handler check do not establish the entire permission model. |
+| Tenure and currency | Required in the details configuration and by the command; the handler checks both enum items exist. Details are hidden without an ownership type unless `forceShowFields` is set. When there is an activity and the ownership is current, the client limits tenure to Share of Freehold, Long Leasehold, Leaseholder and Freeholder; otherwise this configuration does not restrict tenure codes. On create, currency defaults from the country; residential Hong Kong defaults tenure to Leaseholder. |
+| Dates and prices | The date controls receive today's date as an upper constraint and the sell date receives purchase date as a lower constraint; sell date is omitted in contact context. Sell price is rendered only with a sell date. The command permits absent dates, but supplied dates must be no later than the current UTC date, and purchase must not be later than sell. Supplied buy and sell prices must be non-negative. Client date-control semantics and timezone effects require runtime verification. |
+| Contact address and consent | On create for a primary or secondary residence, the panel looks for contact owners missing the asset address. For each, it offers correspondence confidentiality, primary-address selection when its fetched contact-address result includes that contact, and consent controls when enabled for the user's business. Existing addresses can supply consent defaults. On the server, existing contact addresses at the asset address can be updated; new residential addresses require submitted address details and a primary/secondary residence type. The new address becomes primary when selected or when there is no current contact address. Company owners do not receive these contact-address operations. |
+
+#### Overlap and save paths
+
+- The overlap query ignores submitted valuation or not-current ownerships and
+  compares only existing non-valuation, current-flag ownerships of the same
+  asset and tenure. Missing endpoints use minimum/maximum dates. It returns
+  the earliest overlapping ownership by purchase date, not a full list.
+  The range comparison uses strict inequalities, so ranges meeting at an
+  endpoint do not overlap. The command handler independently checks all
+  relevant existing ranges, excluding the record being updated.
+- When an unmasked overlap is shown, the normal asset context offers
+  close-existing versus add-owner choices if there is a purchase date, the
+  overlap has no sell date, and its purchase date is absent or not later than
+  the entered date; otherwise it offers an add-owner checkbox. A masked
+  overlap shows a warning without those options. Contact context uses a
+  separate radio condition. Choosing add-owner deactivates the date, currency
+  and price controls and the panel updates the existing ownership with the
+  appended owners rather than creating a new one.
+- On the create path, choosing close-existing sends its ID; the server sets
+  that ownership's sell date to the new purchase date and its sell price to
+  the new buy price before overlap validation. Create validation requires a
+  purchase date for an overlap ID unless `IgnoreValidation` is set. The sales
+  activity branch stores an overlap to close without showing the normal
+  choice. Exact entry-point inputs and outcomes remain to be verified.
+- The client uses `ignoreVersion` for create on an existing asset but not for
+  update; the server otherwise checks the asset version. A create with a new
+  property sends a nested property command. Ownership save can return
+  portfolios proposed for removal when active-owner keys disappear; the UI
+  asks which portfolios to remove and sends a separate removal request.
+- Create closes the panel in observable finalization, including errors or
+  completion without a selected portfolio. Update finalization emits an
+  ownership-updated event even when no response has populated its model, then
+  handles errors. The server saves ownership before subsequent contact-address
+  work; transaction boundaries, error notifications, panel state and actual
+  persistence after failures or modal cancellation are not established by
+  this trace.
+
+Source: `ownership-add-panel` and `ownership-add-details` components,
+templates, configs and schemas; `ownership-error` template;
+`common/models/commands/ownership/`; `Ownership/Commands/` validators;
+`Ownership/CommandHandlers/OwnershipCommandHandlerBase.cs`,
+`CreateOwnershipCommandHandlerBase.cs` and
+`UpdateOwnershipCommandHandlerBase.cs`;
+`Ownership/QueryHandlers/OverlappedOwnershipQueryHandler.cs`;
+`Ownership/Providers/PortfolioRemovalProposalProvider.cs`;
+`Common/Range.cs`; `PropertiesController.cs`.
+
 ## Validation and navigation
 
 - Property add/edit is protected by dirty-navigation handling.
