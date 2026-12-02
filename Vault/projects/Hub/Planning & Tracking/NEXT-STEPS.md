@@ -83,7 +83,9 @@ but production validation and review remain open.
 - Activity and Requirement status rules are now documented from the relevant
   configuration, validation, update, offer, and completion handlers. Broader
   handler coverage remains optional follow-up.
-- Add search indexing and projection consistency flow.
+- **Delivered:** representative Contact indexing and targeted tenancy refresh
+  are documented in the [search projection flow](../Architecture%20%26%20Infrastructure/process-flows.md#search-indexing-and-projection-consistency).
+  Other feeds, full reconciliation and production guarantees remain open.
 - Add error, retry, reconciliation, and idempotency flows for the highest-risk handlers.
 - Add remaining document visibility and notification scheduling rules.
 

@@ -8,7 +8,7 @@ This file records what has been delivered. It is not the active backlog; see [RE
 |---|---|---|
 | Architecture | System context, runtime inventory, hosting evidence, stores, transports, and integration boundaries | [architecture-blueprint.md](../Architecture%20%26%20Infrastructure/architecture-blueprint.md), [source-inventory.md](../Architecture%20%26%20Infrastructure/source-inventory.md) |
 | Handler inventory | 27 WebJob modules and 60+ handler classes with triggers, message types, and responsibilities | [message-transport-inventory.md](../Architecture%20%26%20Infrastructure/message-transport-inventory.md) |
-| Process flows | 14 Mermaid diagrams covering asynchronous processing, Thirdfort, notifications, CDD, consent, documents, tenancy, brochures, integration results, email, contact address/property-association changes, and user reassignment | [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md) |
+| Process flows | 15 Mermaid diagrams covering asynchronous processing, Thirdfort, notifications, CDD, consent, documents, tenancy, brochures, integration results, email, contact address/property-association changes, user reassignment, and representative search projection | [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md) |
 | Integration rules | 41 Gherkin scenarios covering integrations, consent, notifications, CDD, tenancy, brochures, and result handlers | [business-rules.md](../Architecture%20%26%20Infrastructure/business-rules.md) |
 | Core domain | Contact, Property, Activity, Requirement, Tenancy, Offer, relationships, and business processes | [CORE-DOMAIN.md](../Core%20Business%20Domain/CORE-DOMAIN.md) |
 | API workflows | Six end-to-end workflows with API sequences, preconditions, and state changes | [API-WORKFLOWS.md](../Core%20Business%20Domain/API-WORKFLOWS.md) |
@@ -22,7 +22,7 @@ This file records what has been delivered. It is not the active backlog; see [RE
 
 - 27 WebJob modules
 - 60+ handler classes
-- 14 Mermaid process-flow diagrams
+- 15 Mermaid process-flow diagrams
 - 41 integration-rule Gherkin scenarios
 - 23 remaining state-machine/validation Gherkin scenarios
 - 64 Gherkin scenarios overall
@@ -36,6 +36,7 @@ The following remain open and must not be presented as complete:
 - Product approval of the source-derived GUI contract, browser matrix, and accessibility requirements
 - Monitoring, security, SLA, deployment, and operations handoff
 - Additional handler-level error, retry, reconciliation, and idempotency coverage
+- Other entity indexing paths and production search consistency, reconciliation, and recovery guarantees
 - Product/SME review of the newly documented Activity and Requirement status rules
 - Replacement GUI implementation and P4 rendered comparison (the vanilla portability specimen is not a replacement prototype)
 
@@ -57,6 +58,8 @@ evidence or source of confirmation is recorded.
 | GUI parity P0-P3 source-derived documentation complete | Verified | Route, page-contract, P2 schema, P3 visual-contract, and screenshot-evidence documents | Documentation review | 2026-11-18 |
 | Activity and Requirement status behavior documented from handlers | Verified | Activity/Requirement configuration, validation, update, offer-state, and completion handlers and associated unit tests; unsupported generic transition matrices removed | Documentation review | 2026-12-01 |
 | Contact address/property-association and user reassignment flows documented | Verified | Contact address update/removal handlers and tests; user reassignment API, queue message, WebJob worker, and integration event source | Documentation review | 2026-12-01 |
+| Representative search projection flow documented from source | Verified | Contact handlers, queue aggregation and publishing, Elasticsearch WebJob and Contact feed, SQL view, search descriptors, tenancy refresh and aggregation tests reviewed; no live or production verification implied | Source documentation review | 2026-12-02 |
+| Production search consistency, reconciliation and recovery | Pending | Operations configuration, monitoring and recovery procedures, and production validation required | — | — |
 | Versioned GUI contract and schema structure | Verified | JSON parse and required-field checks pass; all 26 route references resolve; the OpenAPI snapshot has 856 paths and 953 operations; all 16 unique contract operation IDs exist in the snapshot and every page-operation method/path matches | Local contract validation | 2026-12-01 |
 | Contact Search/Create client validation and error handling | Verified | Shared text control omits an unset pattern; all three focused text-control regression tests pass; Angular development build and targeted lint pass. The selected Contact Search/Create specs remain blocked by the test runner reporting `ts-auto-mock is not configured correctly` (28 of 31 tests failed) | Angular build, focused test, lint, and local browser | 2026-12-01 |
 | Contact Search/Create live UI flow | Verified | Rebuilt only the Angular container; synthetic duplicate-check query displayed the no-match/Create path, `/contact/add` loaded, and the first-name control had no `pattern` attribute. Save was not submitted | Local browser observation | 2026-12-01 |

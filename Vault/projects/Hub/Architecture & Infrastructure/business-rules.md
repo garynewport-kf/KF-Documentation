@@ -354,5 +354,8 @@ Feature: Email consent and suppression
 - Document visibility and current-version rules.
 - Notification scheduling, blacklist-trigger, and recipient assignment rules (beyond access control).
 - CDD update and completion rules for different entity types.
-- Search indexing and projection consistency rules.
+- Search indexing rules for other entity feeds, full reconciliation and recovery.
+  The representative Contact projection and targeted tenancy refresh are
+  documented in [process-flows.md](./process-flows.md#search-indexing-and-projection-consistency);
+  production consistency and operational policy still require confirmation.
 

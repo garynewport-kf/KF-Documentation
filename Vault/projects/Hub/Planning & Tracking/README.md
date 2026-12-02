@@ -1,7 +1,7 @@
 # Hub project planning and tracking
 
 **Status:** Stage 1 in progress; stages 2 and 3 proposed, not started
-**Last updated:** 2026-12-01
+**Last updated:** 2026-12-02
 
 This directory contains the project plan and current documentation status.
 Historical checkpoint summaries are retained for traceability but are not the
@@ -29,7 +29,7 @@ and appropriate approval. Details and outstanding tasks are in
 | WebJob handler inventory | Substantially complete | 27 WebJob modules and 60+ handler classes are catalogued. |
 | Core business domain | Complete for source review | Contact, Property, Activity, Requirement, Tenancy, and Offer coverage is documented. |
 | API workflows | Complete for source review | Six end-to-end workflows are documented. |
-| Process flows | Substantially complete | 14 Mermaid process-flow diagrams are documented, including contact address/property-association changes and user reassignment. |
+| Process flows | Substantially complete | 15 Mermaid process-flow diagrams are documented, including representative search projection and targeted tenancy refresh. |
 | Business rules | Substantially complete | 41 integration-rule scenarios plus 23 remaining state-machine scenarios are documented. |
 | Angular GUI analysis | Source-derived v1 contract draft; portability proof validated | Routes, page contracts, Dashboard P2 variants, runtime/API dependencies, design tokens, and a browser-validated non-Angular proof with browser-local SQLite data and CRUD are recorded; product/accessibility approval and P4 comparison remain open. |
 | Queue/topic configuration | Partial | Dev/local names are in repository configuration; production naming and transport policies remain unverified. |
@@ -42,7 +42,7 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 
 - Documented the system context, runtime projects, data stores, integrations, and asynchronous processing pattern.
 - Catalogued 27 WebJob modules and 60+ handler classes in [message-transport-inventory.md](../Architecture%20%26%20Infrastructure/message-transport-inventory.md).
-- Added 14 Mermaid diagrams to [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md), including contact address/property-association changes and user reassignment.
+- Added 15 Mermaid diagrams to [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md), including representative search indexing and projection consistency.
 - Added 41 integration-rule Gherkin scenarios to [business-rules.md](../Architecture%20%26%20Infrastructure/business-rules.md).
 - Documented core entities and relationships in [CORE-DOMAIN.md](../Core%20Business%20Domain/CORE-DOMAIN.md).
 - Documented six API journeys in [API-WORKFLOWS.md](../Core%20Business%20Domain/API-WORKFLOWS.md).
@@ -69,7 +69,7 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 | High | Review core entities, workflows, state transitions, and business rules | Hub SME / Product | Corrections and approval |
 | High | Document monitoring, alerting, security, ownership, SLAs, deployment, rollback, and incident response | Operations / Security / DevOps | Operations handoff |
 | Medium | Review the v1 GUI contract and source-derived behavior with product; decide browser/accessibility requirements | Front-end SME / Product / Accessibility | Corrections, approval, and browser/accessibility decisions |
-| Medium | Add search indexing and projection consistency flow | Engineering | Mermaid process flow |
+| Medium | Investigate other entity indexing, full reconciliation and search recovery | Engineering / Operations | Further source and operational evidence |
 | Medium | Add top-handler error, retry, and reconciliation flows | Engineering / Operations | Error-path diagrams and rules |
 | Medium | Document remaining document visibility, scheduling, retry, and idempotency rules | Engineering / Product | Additional Gherkin scenarios |
 
@@ -83,7 +83,7 @@ implementation and P4 verification remain gated under stage 3 in
 2. Which SQL Server database and schemas are authoritative for Hub?
 3. Which transports are Azure Storage queues versus Service Bus entities?
 4. Do deployment parameters replace only the `local`/`dev` environment token with `prd`, and what are the retry policies and dead-letter procedures?
-5. Is Elasticsearch authoritative or a derived search projection?
+5. What are the production data-ownership and consistency guarantees for Elasticsearch beyond the inspected SQL-derived Contact projection?
 6. What identity, authorization, and secret-management model protects the API and jobs?
 7. Which integrations are synchronous, asynchronous, scheduled, or webhook-driven?
 8. What are the production deployment gates, rollback procedures, and monitoring responsibilities?

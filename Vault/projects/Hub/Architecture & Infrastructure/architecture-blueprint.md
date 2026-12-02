@@ -188,7 +188,7 @@ flowchart TB
 - **Shared domain path:** API and WebJobs both reference shared domain/common code, so changes to domain behaviour can affect both interactive and background processing.
 - **Asynchronous integration:** Queue and Service Bus messages decouple API work from long-running, scheduled, or integration-heavy processes.
 - **Document-centric storage:** Azure Storage abstractions cover blobs, queues, and file shares, including document, image, video, template, and certificate resources.
-- **Search projection:** Elasticsearch is a separate search/indexing concern and should be documented as a projection of authoritative business data, unless source analysis proves otherwise.
+- **Search projection:** The inspected Contact feed builds Elasticsearch documents from a SQL view, and Contact SearchSelect queries the index with subsequent enrichment. Queue processing and index updates are separate from SQL writes; see the [search projection flow](./process-flows.md#search-indexing-and-projection-consistency) for limitations. Production data ownership and consistency guarantees remain to be confirmed.
 - **Modular background jobs:** WebJob projects are feature-oriented, including email, notifications, documents, feeds, SAP, Thirdfort, Elasticsearch, tenancy, and compliance-related processing.
 - **Legacy and modern technology coexistence:** The repository contains .NET Framework projects and an Angular 19 client, so runtime and deployment compatibility needs explicit documentation.
 

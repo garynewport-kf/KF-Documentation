@@ -479,12 +479,116 @@ Sources:
 - `src/WebJobs/KnightFrank.Antares.WebJobs/MessageHandlers/ReassignUserCommandHandler.cs`
 - `src/Hub.Contracts/IntegrationEvents/Tenancy/TenancyPropertyManagerUpdatedEvent.cs`
 
+## Search indexing and projection consistency
+
+The following is a representative source-derived Contact path, not a guarantee
+that every entity or write follows the same route. Search indexing runs
+separately from the request and its SQL changes.
+
+```mermaid
+flowchart TD
+    change["Contact create, update or soft delete"] --> save["Save Contact changes to SQL"]
+    change --> event["Publish Contact domain event"]
+    event --> buffer["Base entity handler buffers Elasticsearch message"]
+    buffer --> aggregate["Aggregate matching buffered messages"]
+    aggregate -->|successful HTTP response| queue["Azure Storage Elasticsearch queue"]
+    queue --> worker["Elasticsearch WebJob dispatches by entity type"]
+    worker --> feed["Contact feed reads dbo.ElasticSearchContact"]
+    save -.->|projection data| feed
+    feed --> kind{"PropertiesToUpdate supplied?"}
+    kind -->|no| full["Upsert full Contact document"]
+    full --> related["Optionally bulk-update selected related documents"]
+    kind -->|yes| partial["Partial update selected Contact fields and LastWriteTime"]
+    full --> index["Elasticsearch Contact index"]
+    partial --> index
+    index --> search["Contact SearchSelect queries index; enriches results"]
+    timer["Configured tenancy refresh timer"] --> due["Search indexed non-deleted tenancies with past break or review date"]
+    due --> queuedRefresh["Buffer full Tenancy and eligible partial Activity updates"]
+    queuedRefresh -->|successful job| queue
+```
+
+### Observed behaviour and consistency boundaries
+
+- Contact create, update and delete handlers save the Contact and publish
+  domain events. Deletion sets `Deleted` rather than physically deleting the
+  Contact; the Contact SQL projection includes that flag. The ordinary
+  SearchSelect matching branch and the duplicate-check descriptor apply a
+  deleted filter; SearchSelect also has a separate `IncludeContactIds` branch
+  outside that matching branch, so this is not a universal exclusion rule.
+- The base entity handler buffers messages containing the entity type and ID
+  and, when applicable, related-entity flags. The message does not identify the
+  original create/update/delete action. The aggregate client combines matching
+  type, ID, related type and note-reindex flag within its in-memory buffer:
+  partial property sets are unioned, a full update dominates partial updates,
+  and related flags are combined. This is not global or durable deduplication.
+- The API queue publisher calls `PublishAllMessages` after a successful HTTP
+  response. The transaction filter normally commits an EF transaction after
+  an action without exception, though automatic transactions can be disabled.
+  SQL commit and queue publication are separate; an atomic transactional
+  outbox is not established by this path. `SyncMediator.PublishAsync` does not
+  await the task returned by MediatR; the inspected code does not establish
+  that every asynchronous handler has completed before queue publication.
+- The Elasticsearch queue trigger is configured by
+  `Api.Settings.Queue.ElasticSearch` and can be disabled by
+  `Disable_ElasticsearchJob`. The dispatcher selects a registered feed by
+  entity type; it logs an unknown type as a warning and returns. Feed
+  exceptions are logged and rethrown for host-level handling. The WebJob
+  operation publishes buffered messages on success, separately from any
+  preceding SQL or Elasticsearch changes.
+- For a full Contact message, the feed reads the SQL view and upserts the
+  document by ID. A missing full Contact projection is an error, not evidence
+  of an index deletion. Related flags can then cause separate partial bulk
+  updates of Activity, Referral, Tenancy, Requirement and Instruction
+  documents. A partial Contact message instead reads the requested view columns
+  and `LastWriteTime`, including null values, and returns after the partial
+  update without that full-message related propagation.
+- The inspected Elasticsearch client suppresses HTTP 404 for single partial
+  updates and deletes; a partial update for a missing indexed document can
+  therefore return without creating it or throwing. Bulk methods check the
+  top-level HTTP status but do not inspect individual item failures, so a
+  successful HTTP response alone does not establish that all related
+  documents were updated. Related updates are multiple operations, not one
+  atomic SQL/Elasticsearch transaction.
+- Contact SearchSelect reads Elasticsearch hits and subsequently enriches
+  portal account data. Its duplicate-check path uses a separate descriptor
+  and limits results to 25. Search results can lag a successful SQL write:
+  queue processing, projection updates and search visibility are distinct
+  steps. The inspected write methods specify neither an explicit index refresh
+  nor an optimistic concurrency/version check; do not infer a visibility
+  deadline, message ordering, or eventual convergence guarantee.
+- The scheduled tenancy refresh is controlled by
+  `Api.Settings.WebJob.TenancyRefresh.Crontab` and `Disable_TenancyJob`.
+  It searches existing non-deleted tenancy documents for a next break or
+  review date before `DateTime.Today`, in pages of 1,000. For each match it
+  buffers a full Tenancy refresh and, where the Activity ID is non-empty, a
+  partial Activity update of `TenancyBreaksAndLeaseExpiryDates`. Because
+  selection is index-backed and limited to these dates, this is not evidence
+  of a complete rebuild, reconciliation, or repair of missing documents.
+
+Production queue retry and poison handling, ordering, refresh settings,
+monitoring, reconciliation procedures, ownership and acceptable staleness
+remain to be confirmed with Operations. These observations are not a
+production SLA or proof of recovery after a failed or missed update.
+
+Sources:
+
+- `src/KnightFrank.Antares.Domain/Contact/CommandHandlers/CreateContactCommandHandler.cs`, `UpdateContactCommandHandler.cs`, and `DeleteContactCommandHandler.cs`
+- `src/KnightFrank.Antares.Domain/Common/EventHandlers/BaseEntityEventHandler.cs` and `src/KnightFrank.Antares.Common/Helpers/SyncMediator.cs`
+- `src/KnightFrank.Antares.Common.Azure/Services/AzureStorage/GenericQueueMessageClient.cs` and `AggregateElasticSearchQueueMessageClient.cs`
+- `src/KnightFrank.Antares.Api/App_Start/Middleware/QueueMessagePublisherHandler.cs` and `src/KnightFrank.Antares.Api/TransactionFilter.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs/Functions.cs` and `src/WebJobs/KnightFrank.Antares.WebJobs.Common/WebJobsOperationHolder.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs.Elasticsearch/Handlers/ElasticSearchQueueMessageHandler.cs`, `RefreshTenanciesCommandHandler.cs`, and `Feeds/ContactFeed.cs`
+- `src/KnightFrank.Antares.Database/Scripts/Views/ElasticSearch/ElasticSearchContact.sql`, `src/KnightFrank.Antares.Common/IO/SqlFeed.cs`, and `KfElasticsearchClient.cs`
+- `src/KnightFrank.Antares.Search/Contact/QueryHandlers/ContactSearchSelectPageableQueryHandler.cs`, `ContactSearchSelectPageableSearchDescriptor.cs`, and `ContactDuplicateSearchPageableSearchDescriptor.cs`
+- `src/KnightFrank.Antares.Search/Tenancy/QueryHandlers/TenanciesToRefreshQueryHandler.cs` and `TenanciesToRefreshSearchDescriptor.cs`
+- `src/Tests/KnightFrank.Antares.Common.Tests/Azure/Services/AggregateElasticSearchQueueMessageClientTests.cs`
+
 ## Process documentation gaps
 
 - Tenancy churn-risk journey.
 - Property-management contact edit path; the inspected Building/Development update mappings do not update this collection.
 - Requirement auto-match and scheduled notification flow.
-- Search indexing and projection consistency flow.
+- Other entity-specific indexing, full reconciliation and recovery paths; production search consistency and operational guarantees.
 - User-visible outcomes and SLAs for each process.
 - Retry, poison-message, and dead-letter paths for each process.
 - Compensating actions when an external service succeeds but local persistence fails.
