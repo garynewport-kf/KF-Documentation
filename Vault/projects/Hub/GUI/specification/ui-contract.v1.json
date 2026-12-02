@@ -217,6 +217,7 @@
       "availableWidgetsObserved": ["Notifications", "Callbacks", "Activities", "ConneXions", "Pitches", "Requirements", "Contacts", "Calendar", "Instructions", "Admin - Activities", "Marketing", "Web Enquiry", "Fire Safety"],
       "portabilityFixture": {
         "widgetInstances": ["Activities", "Callbacks", "Calendar"],
+        "additionalWidgets": ["Tenancies"],
         "testContexts": [
           { "id": "residential", "label": "Residential Sales", "division": "Residential", "serviceLine": "ResidentialSales", "roles": [] },
           { "id": "commercial-agency", "label": "Commercial Agency", "division": "Commercial", "serviceLine": "CommercialAgency", "roles": ["CommercialAgencyUser"] },

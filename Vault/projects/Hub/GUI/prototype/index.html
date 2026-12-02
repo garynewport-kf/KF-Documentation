@@ -97,7 +97,7 @@
       .required-marker { color: #a00024; }
       .sticky-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--outline); background: rgba(255,255,255,.96); }
       .widget-list { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
-      .widget-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px; border: 1px solid var(--outline); background: white; }
+      .widget-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; border: 1px solid var(--outline); background: white; }
       .footer { margin-top: 24px; color: #555; }
       .footer a { color: var(--primary-dark); }
       [hidden] { display: none !important; }
@@ -559,6 +559,7 @@
         toolbar.append(button("Refresh widgets", "secondary-button", async () => {
           dashboardSettings.lastRefreshedAt = new Date().toISOString();
           await saveDashboardPreferences("Local demo widgets refreshed and saved.");
+          if (activePage === "dashboard") render();
         }));
         content.append(toolbar);
 
@@ -567,7 +568,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions} · Pitches: ${counts.pitches} · Instructions: ${counts.instructions}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions} · Pitches: ${counts.pitches} · Instructions: ${counts.instructions} · Marketing lists: ${counts.marketingLists}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -588,7 +589,19 @@
         const widgetSection = section("Widget editor", "card");
         const actions = element("div", undefined, "actions");
         if (editing) {
-          actions.append(button("Add widget", "secondary-button", addWidget));
+          const available = [...page.availableWidgetsObserved, ...page.portabilityFixture.additionalWidgets]
+            .filter(name => !draftWidgets.includes(name));
+          const picker = element("select");
+          picker.setAttribute("aria-label", "Choose widget");
+          available.forEach(name => {
+            const option = element("option", name);
+            option.value = name;
+            picker.append(option);
+          });
+          picker.disabled = !available.length;
+          const add = button("Add widget", "secondary-button", () => addWidget(picker.value));
+          add.disabled = !available.length;
+          actions.append(picker, add);
           actions.append(button("Reset to default", "secondary-button", resetWidgets));
           actions.append(button("Cancel changes", "secondary-button", cancelEdit));
           actions.append(button("Save changes", "primary-button", saveDashboardChanges));
@@ -596,11 +609,25 @@
         widgetSection.append(actions);
         const list = element("ul", undefined, "widget-list");
         const widgetData = localDatabase.getWidgetData();
+        const localWidgets = {
+          Activities: { count: counts.activities, page: "activity-search" },
+          Requirements: { count: counts.requirements, page: "requirement-search" },
+          Tenancies: { count: counts.tenancies, page: "tenancy-search" },
+          ConneXions: { count: counts.connexions, page: "connexion-search" },
+          Pitches: { count: counts.pitches, page: "pitch-search" },
+          Instructions: { count: counts.instructions, page: "instruction-search" },
+        };
         draftWidgets.forEach((name, index) => {
           const row = element("li");
-          row.append(element("span", name));
-          const data = widgetData.find(item => item.widgetName === name);
-          row.append(element("span", data ? `${data.itemCount} items · ${data.status}` : "No synthetic rows", "muted"));
+          row.append(element("strong", name));
+          const local = localWidgets[name];
+          if (local) {
+            row.append(element("span", `${local.count} local record${local.count === 1 ? "" : "s"}`, "muted"));
+            if (!editing) row.append(button(`View all ${name}`, "secondary-button", () => openDashboardWidget(local.page)));
+          } else {
+            const data = widgetData.find(item => item.widgetName === name);
+            row.append(element("span", data ? `Fixture only: ${data.itemCount} items · ${data.status}` : "Widget not implemented in this prototype", "muted"));
+          }
           if (editing) row.append(button("Remove", "secondary-button", () => {
             draftWidgets.splice(index, 1);
             render();
@@ -608,7 +635,7 @@
           list.append(row);
         });
         widgetSection.append(list);
-        widgetSection.append(element("p", "Widget content is a synthetic preview. Layout changes are saved in local SQLite.", "muted"));
+        widgetSection.append(element("p", "Local record counts are synthetic, not production widget counters. Other widgets are fixtures or not implemented. Widget availability does not enforce roles.", "muted"));
         content.append(widgetSection);
         const status = element("p", "No live dashboard data requested.", "status");
         status.id = "proof-status";
@@ -3941,10 +3968,46 @@
         render();
       }
 
-      function addWidget() {
-        const available = contract.pageContracts.find(item => item.id === "dashboard").availableWidgetsObserved;
-        const next = available.find(name => !draftWidgets.includes(name));
-        if (next) draftWidgets.push(next);
+      function openDashboardWidget(pageId) {
+        const group = contract.navigation.find(item => item.kind === "group" && item.items.some(child => child.pageId === pageId));
+        activeMenuGroupId = group ? group.id : null;
+        if (pageId === "activity-search") {
+          activitySearchQuery = "";
+          activitySearchStatus = "all";
+          activitySearchOutcome = "data";
+          navigateTo(pageId);
+          runActivitySearch(contract.pageContracts.find(item => item.id === pageId));
+          return;
+        }
+        if (pageId === "requirement-search") {
+          requirementCriteria = { searchText: "", type: "all", status: "all" };
+          requirementSearchState = "data";
+        } else if (pageId === "tenancy-search") {
+          tenancyCriteria = { searchText: "", phase: "all" };
+          tenancySearchState = "data";
+        } else if (pageId === "connexion-search") {
+          connexionCriteria = { searchText: "", type: "all" };
+          connexionSearchState = "data";
+        } else if (pageId === "pitch-search") {
+          pitchCriteria = { searchText: "", result: "all" };
+          pitchSearchState = "data";
+        } else if (pageId === "instruction-search") {
+          instructionCriteria = { searchText: "", type: "all", status: "all" };
+          instructionSearchState = "data";
+        } else {
+          throw new Error(`Unknown dashboard widget destination: ${pageId}`);
+        }
+        navigateTo(pageId);
+      }
+
+      function addWidget(name) {
+        const dashboard = contract.pageContracts.find(item => item.id === "dashboard");
+        const available = [...dashboard.availableWidgetsObserved, ...dashboard.portabilityFixture.additionalWidgets];
+        if (!available.includes(name) || draftWidgets.includes(name)) {
+          setStatus(content, "Select an available widget that is not already on the dashboard.", "error");
+          return;
+        }
+        draftWidgets.push(name);
         render();
       }
 

@@ -43,6 +43,12 @@ The Reports menu offers synthetic local summaries, not production reporting.
 Marketing list membership and merge are local simulations without consent,
 subscriptions, production export, authentication, or role enforcement.
 
+On the dashboard, use **Edit dashboard** to choose widgets. Activities,
+Requirements, Tenancies, ConneXions, Pitches, and Instructions show local
+record counts and open their unfiltered searches. Other widgets remain
+fixtures or are not implemented; these counts do not replicate production
+dashboard metrics.
+
 ## Document set
 
 ### Product and interaction contracts

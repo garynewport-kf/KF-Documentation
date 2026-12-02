@@ -97,6 +97,22 @@ without captured REST failures. Browser events did show intermittent
 notification SignalR connection failures; real-time delivery is therefore not
 verified. See [runtime dependencies](../runtime-dependencies.md).
 
+## Portability prototype
+
+The [prototype dashboard](../prototype/index.html) shows browser-local record
+counts for Activities, Requirements, Tenancies, ConneXions, Pitches, and
+Instructions. Their **View all** actions open unfiltered local searches.
+The KPI region also counts synthetic marketing lists. These counts are not
+production widget counters. Other widgets are explicitly marked as fixtures or
+not implemented; calendar, notification, and production drill-down behavior
+remain out of scope.
+
+Edit mode offers a widget chooser, with save, cancel and reset of the local
+layout. Tenancies is offered as a source-derived prototype option even though
+it was not in the Add widget dialog observed for the inspected session.
+Production widget eligibility depends on role and service line; the prototype
+does not enforce those rules.
+
 ## Source evidence
 
 `src/app/dashboard/view/dashboard-view.component.*`,

@@ -149,7 +149,10 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   duplicate checks, saved criteria, and dashboard settings using synthetic
   SQLite data persisted in IndexedDB, plus synthetic local report summaries.
   Marketing-list merge and membership are local simulations without production
-  authorization, consent, subscriptions or exports. Production tenancy workflows and reports
+  authorization, consent, subscriptions or exports. Dashboard widgets for
+  Activities, Requirements, Tenancies, ConneXions, Pitches and Instructions
+  show local counts and open local searches; production widget metrics and
+  authorization remain unimplemented. Production tenancy workflows and reports
   and ConneXion/referral actions, pitch-to-instruction workflows, and production
   instruction transitions, billing, CDD, and registration remain
   unimplemented; browser validation includes reload and reset; see

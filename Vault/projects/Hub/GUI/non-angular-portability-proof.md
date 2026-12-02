@@ -40,9 +40,13 @@ seeded mock records. Activity Search supports text and status filters; the
 compact Activity form creates and edits local rows linked to synthetic assets.
 Its ActivityType and ActivityStatus options are a source-grounded subset;
 service-line choices and status eligibility remain synthetic, context-dependent
-fixtures. Dashboard KPIs, tasks, widget summaries, preferences, and editable
-layout use local data. External services and authenticated APIs remain
-disconnected.
+fixtures. Dashboard KPIs, tasks, preferences, and editable layout use local
+data. Activity, Requirement, Tenancy, ConneXion, Pitch, and Instruction widgets
+display current local row counts and open unfiltered searches. Marketing lists
+are included in local KPI counts. Other widget content is explicitly marked
+as fixture-only or not implemented. These summaries are not production
+widget counters, and the widget chooser does not enforce production roles.
+External services and authenticated APIs remain disconnected.
 
 Requirement Search filters synthetic local records by text, type, and status;
 criteria can be named, saved, reopened, and deleted locally. The compact
@@ -173,6 +177,9 @@ the contract structure; it is not loaded by the prototype at runtime.
   changes remain available after reload. Create confirmations showed the
   correct created state, and their edit actions restored the saved form data.
   Reset restored the seeded row counts and default dashboard settings.
+- Dashboard browser checks exercised widget selection, saving and reloading the
+  layout, cancel, all six local-count search links, clearing prior filters, a
+  count changing after creating an instruction, and a 390px viewport.
 
 ## Assumptions recorded
 
