@@ -7,6 +7,11 @@ Visual evidence: [instruction search](Screenshots/Screenshot_Instructions_Search
 
 ## Instruction
 
+The [static portability prototype](../non-angular-portability-proof.md)
+offers Search and Create navigation with simplified local view/edit. It does
+not implement linked parties, billing rules, CDD, registration, status
+transitions, or production integrations.
+
 ### Routes
 
 - `/instruction/search`

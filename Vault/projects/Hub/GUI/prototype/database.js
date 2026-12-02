@@ -558,6 +558,47 @@
     });
   }
 
+  function instructionRows({ searchText = "", status = "all", type = "all" } = {}) {
+    const text = searchText.trim();
+    return selectRows(
+      `SELECT id, reference_code AS referenceCode, title, client, billing_client AS billingClient,
+              negotiator, service_line AS serviceLine, instruction_type AS instructionType, status,
+              details_json AS detailsJson
+       FROM instructions
+       WHERE (? = '' OR LOWER(reference_code || ' ' || title || ' ' || client || ' ' ||
+              billing_client || ' ' || negotiator || ' ' || service_line) LIKE ?)
+         AND (? = 'all' OR status = ?)
+         AND (? = 'all' OR instruction_type = ?)
+       ORDER BY title COLLATE NOCASE, id`,
+      [text, `%${text.toLowerCase()}%`, status, status, type, type],
+    );
+  }
+
+  function saveInstruction(draft) {
+    const now = new Date().toISOString();
+    const values = [draft.title.trim(), draft.client.trim(), draft.billingClient.trim(), draft.negotiator.trim(),
+      draft.serviceLine.trim(), draft.instructionType, draft.status, JSON.stringify(draft), now];
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE instructions SET title = ?, client = ?, billing_client = ?, negotiator = ?, service_line = ?,
+           instruction_type = ?, status = ?, details_json = ?, updated_at = ? WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The instruction no longer exists in the local database.");
+        return draft.id;
+      }
+      const nextId = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM instructions").nextId;
+      sql.run(
+        `INSERT INTO instructions (reference_code, title, client, billing_client, negotiator, service_line,
+                                   instruction_type, status, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-I-${String(nextId).padStart(3, "0")}`, ...values.slice(0, 8), now, now],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -599,8 +640,26 @@
               (SELECT COUNT(*) FROM requirements) AS requirements,
               (SELECT COUNT(*) FROM tenancies) AS tenancies,
               (SELECT COUNT(*) FROM connexions) AS connexions,
-              (SELECT COUNT(*) FROM pitches) AS pitches`,
+              (SELECT COUNT(*) FROM pitches) AS pitches,
+              (SELECT COUNT(*) FROM instructions) AS instructions`,
     );
+  }
+
+  function seedInstructions() {
+    const timestamp = "2026-01-15T12:00:00.000Z";
+    [
+      { title: "Sampletown development advice", client: "Example Developments Ltd", billingClient: "Example Developments Ltd", negotiator: "Avery Demo", serviceLine: "Residential", instructionType: "Property", status: "Potential" },
+      { title: "Example City office strategy", client: "Northwind Demo Ltd", billingClient: "Northwind Demo Ltd", negotiator: "Morgan Demo", serviceLine: "Commercial", instructionType: "Property", status: "Instructed" },
+      { title: "Demo portfolio appraisal", client: "Sample Holdings Ltd", billingClient: "Sample Holdings Ltd", negotiator: "Jordan Example", serviceLine: "Valuation", instructionType: "Other", status: "Finished" },
+    ].forEach((item, index) => {
+      sql.run(
+        `INSERT INTO instructions (reference_code, title, client, billing_client, negotiator, service_line,
+                                   instruction_type, status, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-I-${String(index + 1).padStart(3, "0")}`, item.title, item.client, item.billingClient,
+          item.negotiator, item.serviceLine, item.instructionType, item.status, JSON.stringify(item), timestamp, timestamp],
+      );
+    });
   }
 
   function seedPitches() {
@@ -1153,6 +1212,41 @@
       }
     }
 
+    if (version < 7) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE instructions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            client TEXT NOT NULL,
+            billing_client TEXT NOT NULL DEFAULT '',
+            negotiator TEXT NOT NULL DEFAULT '',
+            service_line TEXT NOT NULL DEFAULT '',
+            instruction_type TEXT NOT NULL,
+            status TEXT NOT NULL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX instructions_status_type_idx ON instructions(status, instruction_type);
+        `);
+        seedInstructions();
+        sql.run("PRAGMA user_version = 7");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -1181,6 +1275,8 @@
       saveConnexion,
       pitchRows,
       savePitch,
+      instructionRows,
+      saveInstruction,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -1197,6 +1293,7 @@
         sql.run("DELETE FROM tenancy_saved_searches");
         sql.run("DELETE FROM connexions");
         sql.run("DELETE FROM pitches");
+        sql.run("DELETE FROM instructions");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
@@ -1206,6 +1303,7 @@
         seedTenancies();
         seedConnexions();
         seedPitches();
+        seedInstructions();
       }),
     });
   }

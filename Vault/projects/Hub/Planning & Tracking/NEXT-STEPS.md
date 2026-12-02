@@ -144,11 +144,12 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   screens in a non-Angular framework using only the documented contract. Record
   any assumptions or missing inputs and update the contract. **A vanilla
   HTML/CSS/JavaScript proof consumes the v1 contract and now exercises
-  Dashboard, Contact, Company, Property, Activity, Requirement, Tenancy, ConneXion, and Pitch
+  Dashboard, Contact, Company, Property, Activity, Requirement, Tenancy, ConneXion, Pitch, and Instruction
   representative search and create/update flows, alongside applicable
   duplicate checks, saved criteria, and dashboard settings using synthetic
   SQLite data persisted in IndexedDB. Production tenancy workflows and reports
-  and ConneXion/referral actions and pitch-to-instruction workflows remain
+  and ConneXion/referral actions, pitch-to-instruction workflows, and production
+  instruction transitions, billing, CDD, and registration remain
   unimplemented; browser validation includes reload and reset; see
   [portability proof](../GUI/non-angular-portability-proof.md). Product
   approval and P4 comparison remain open.

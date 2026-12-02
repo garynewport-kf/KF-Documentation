@@ -38,6 +38,9 @@
     { "id": "pitch-form", "path": "/pitch/add", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#pitch", "coverage": "source-derived; edit uses /pitch/edit/:pitchId" },
     { "id": "pitch-view", "path": "/pitch/:pitchId", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#pitch", "coverage": "source-derived" },
     { "id": "instruction", "path": "/instruction", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "instruction-search", "path": "/instruction/search", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#instruction", "coverage": "source-derived" },
+    { "id": "instruction-form", "path": "/instruction/add", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#instruction", "coverage": "source-derived; edit uses /instruction/edit/:id" },
+    { "id": "instruction-view", "path": "/instruction/:id", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#instruction", "coverage": "source-derived" },
     { "id": "offer", "path": "/offer", "access": "authenticated", "contractRef": "../pages/offer.md", "coverage": "source-derived" },
     { "id": "requirement", "path": "/requirement", "access": "authenticated", "contractRef": "../pages/requirement.md", "coverage": "source-derived" },
     { "id": "requirement-search", "path": "/requirement/search", "access": "authenticated", "contractRef": "../pages/requirement.md#search-page", "coverage": "source-derived" },
@@ -133,6 +136,15 @@
       "items": [
         { "id": "pitch-search", "label": "Search", "pageId": "pitch-search" },
         { "id": "pitch-create", "label": "Create", "pageId": "pitch-form" }
+      ]
+    },
+    {
+      "id": "instructions",
+      "kind": "group",
+      "label": "Instructions",
+      "items": [
+        { "id": "instruction-search", "label": "Search", "pageId": "instruction-search" },
+        { "id": "instruction-create", "label": "Create", "pageId": "instruction-form" }
       ]
     }
   ],
@@ -1537,6 +1549,87 @@
       "actions": [{ "id": "edit-pitch", "trigger": "Edit local synthetic data." }],
       "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
       "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/pitch/pitch-view" }, { "kind": "prototype", "source": "Related instructions and conditional production behaviors are not implemented." }]
+    },
+    {
+      "id": "instruction-search", "route": "/instruction/search", "contractRef": "../pages/instruction-pitch-referral.md#instruction",
+      "regions": [{ "id": "instruction-search", "role": "search", "summary": "Search synthetic instructions by client, title, type or status." }],
+      "controls": [{ "id": "instruction-search-query", "kind": "search", "label": "Instruction, client, negotiator or reference" }],
+      "actions": [{ "id": "search-instructions", "operationId": "SearchContacts", "trigger": "Search local synthetic records; snapshot names the instruction search operation SearchContacts." }],
+      "operations": [{ "operationId": "SearchContacts", "method": "POST", "path": "/instructions/search" }],
+      "states": [{ "id": "idle", "meaning": "Awaiting search." }, { "id": "data", "meaning": "Local matches." }, { "id": "empty", "meaning": "No local matches." }, { "id": "error", "meaning": "Local search failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": { "searchText": { "type": "string" }, "type": { "type": "string" }, "status": { "type": "string" } },
+          "required": ["searchText", "type", "status"]
+        },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [
+            { "id": "instruction-search-query", "property": "searchText", "label": "Instruction, client, negotiator or reference", "widget": "search" },
+            { "id": "instruction-search-type", "property": "type", "label": "Illustrative instruction type", "widget": "select", "optionsSource": "searchTypes" },
+            { "id": "instruction-search-status", "property": "status", "label": "Illustrative status", "widget": "select", "optionsSource": "searchStatuses" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search instructions", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create instruction", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/instruction/search" }, { "kind": "prototype", "source": "Reduced search uses local synthetic data." }]
+    },
+    {
+      "id": "instruction-form", "route": "/instruction/add", "contractRef": "../pages/instruction-pitch-referral.md#instruction",
+      "regions": [{ "id": "instruction-form", "role": "form", "summary": "Representative instruction, client, billing client, negotiator and service line." }],
+      "controls": [{ "id": "instruction-title", "kind": "text", "label": "Title" }],
+      "actions": [{ "id": "save-instruction", "trigger": "Save local synthetic data only." }],
+      "operations": [{ "operationId": "CreateInstruction", "method": "POST", "path": "/instructions" }, { "operationId": "UpdateInstruction", "method": "PUT", "path": "/instructions" }],
+      "states": [{ "id": "editing", "meaning": "Enter illustrative fields." }, { "id": "saving", "meaning": "Local write pending." }, { "id": "saved", "meaning": "Local record saved." }, { "id": "error", "meaning": "Local write failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": {
+            "title": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S" },
+            "client": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "billingClient": { "type": "string", "maxLength": 250 },
+            "negotiator": { "type": "string", "maxLength": 250 },
+            "serviceLine": { "type": "string", "maxLength": 250 },
+            "instructionType": { "type": "string", "enum": ["Property", "Other"] },
+            "status": { "type": "string", "enum": ["Potential", "Instructed", "Aborted", "Finished", "Disinstructed"] }
+          },
+          "required": ["title", "client", "instructionType", "status"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Representative instruction details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "Synthetic text and local validation only. Production linked parties, billing rules, CDD, registration, status transitions and integrations are not implemented.",
+          "fields": [
+            { "id": "instruction-title", "property": "title", "label": "Title", "widget": "text" },
+            { "id": "instruction-client", "property": "client", "label": "Client (synthetic text)", "widget": "text" },
+            { "id": "instruction-billing-client", "property": "billingClient", "label": "Billing client (synthetic text)", "widget": "text" },
+            { "id": "instruction-negotiator", "property": "negotiator", "label": "Negotiator (synthetic text)", "widget": "text" },
+            { "id": "instruction-service-line", "property": "serviceLine", "label": "Service line (synthetic text)", "widget": "text" },
+            { "id": "instruction-type", "property": "instructionType", "label": "Illustrative instruction type", "widget": "select", "optionsSource": "types" },
+            { "id": "instruction-status", "property": "status", "label": "Illustrative status (no transition rules)", "widget": "select", "optionsSource": "statuses" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save instruction", "editLabel": "Update instruction", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
+      "portabilityFixture": {
+        "types": [{ "id": "Property", "label": "Property" }, { "id": "Other", "label": "Other" }],
+        "statuses": [{ "id": "Potential", "label": "Potential" }, { "id": "Instructed", "label": "Instructed" }, { "id": "Aborted", "label": "Aborted" }, { "id": "Finished", "label": "Finished" }, { "id": "Disinstructed", "label": "Disinstructed" }]
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/instruction/common/instruction-add-edit.schema.ts and instruction-add.config.ts" }, { "kind": "prototype", "source": "Type and status codes are source-derived fixtures, not runtime IDs; fields and validation are reduced." }]
+    },
+    {
+      "id": "instruction-view", "route": "/instruction/:id", "contractRef": "../pages/instruction-pitch-referral.md#instruction",
+      "regions": [{ "id": "instruction-details", "role": "region", "summary": "View a local synthetic instruction." }],
+      "controls": [{ "id": "instruction-details", "kind": "list", "label": "Instruction details" }],
+      "actions": [{ "id": "edit-instruction", "trigger": "Edit local synthetic data." }],
+      "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/instruction/instruction-view" }, { "kind": "prototype", "source": "Production relationships, statuses and workflows are not simulated." }]
     }
   ],
   "runtimeDependencies": [

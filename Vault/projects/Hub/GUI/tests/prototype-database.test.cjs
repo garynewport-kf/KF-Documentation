@@ -66,6 +66,7 @@ test("v3 migration preserves existing records and saved searches", async () => {
   previous.run(`
     UPDATE contacts SET first_name = 'MigrationSentinel' WHERE id = 1;
     UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE instructions;
     DROP TABLE pitches;
     DROP TABLE connexions;
     DROP TABLE tenancy_saved_searches;
@@ -91,6 +92,7 @@ test("v4 migration preserves tenancy edits and saved searches", async () => {
   previous.run(`
     UPDATE tenancies SET property = 'TenancySentinel' WHERE id = 1;
     UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE instructions;
     DROP TABLE pitches;
     DROP TABLE connexions;
     PRAGMA user_version = 4;
@@ -113,6 +115,7 @@ test("v5 migration preserves ConneXion edits and other data", async () => {
   previous.run(`
     UPDATE connexions SET contact = 'ConnexionSentinel' WHERE id = 1;
     UPDATE tenancies SET property = 'TenancySentinel' WHERE id = 1;
+    DROP TABLE instructions;
     DROP TABLE pitches;
     PRAGMA user_version = 5;
   `);
@@ -123,6 +126,45 @@ test("v5 migration preserves ConneXion edits and other data", async () => {
   assert.equal(db.connexionRows({ searchText: "ConnexionSentinel" }).length, 1);
   assert.equal(db.tenancyRows({ searchText: "TenancySentinel" }).length, 1);
   assert.equal(db.tenancySavedSearches().length, 1);
+});
+
+test("v6 migration preserves pitch and other existing data", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  await db.saveTenancySearch("Existing", { searchText: "Sample", phase: "current" });
+  const SQL = await harness.sql();
+  const previous = new SQL.Database(new Uint8Array(harness.snapshot()));
+  previous.run(`
+    UPDATE pitches SET project_title = 'PitchSentinel' WHERE id = 1;
+    UPDATE connexions SET contact = 'ConnexionSentinel' WHERE id = 1;
+    DROP TABLE instructions;
+    PRAGMA user_version = 6;
+  `);
+  harness.setSnapshot(previous.export().buffer);
+  previous.close();
+  db = await harness.initialize();
+  assert.equal(db.getCounts().instructions, 3);
+  assert.equal(db.pitchRows({ searchText: "PitchSentinel" }).length, 1);
+  assert.equal(db.connexionRows({ searchText: "ConnexionSentinel" }).length, 1);
+  assert.equal(db.tenancySavedSearches().length, 1);
+});
+
+test("instruction create, edit, filter, reload and reset", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  const draft = { title: "Demo instruction", client: "Demo client", billingClient: "Demo billing",
+    negotiator: "Demo negotiator", serviceLine: "Example", instructionType: "Other", status: "Potential" };
+  draft.id = await db.saveInstruction(draft);
+  draft.title = "Updated instruction";
+  await db.saveInstruction(draft);
+  db = await harness.initialize();
+  assert.equal(db.instructionRows({ searchText: "Updated", status: "Potential", type: "Other" }).length, 1);
+  assert.equal(db.instructionRows({ searchText: "Updated", status: "Finished" }).length, 0);
+  assert.equal(db.instructionRows({ searchText: "Updated", type: "Property" }).length, 0);
+  assert.equal(db.getCounts().instructions, 4);
+  await db.reset();
+  assert.equal(db.getCounts().instructions, 3);
+  assert.equal(db.instructionRows({ searchText: "Updated" }).length, 0);
 });
 
 test("pitch create, edit, filter, reload and reset", async () => {

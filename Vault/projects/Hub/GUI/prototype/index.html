@@ -264,6 +264,15 @@
       let pitchFormError = "";
       let pitchSaveMode = "created";
       let selectedPitchId = null;
+      let instructionCriteria = { searchText: "", type: "all", status: "all" };
+      let instructionSearchState = "idle";
+      let instructionSearchResults = [];
+      let instructionSearchError = "";
+      let instructionDraft = createInstructionDraft();
+      let instructionFormState = "editing";
+      let instructionFormError = "";
+      let instructionSaveMode = "created";
+      let selectedInstructionId = null;
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -380,6 +389,9 @@
           "pitch-search": "Pitch search",
           "pitch-form": pitchFormState === "saved" ? `Pitch ${pitchSaveMode}` : pitchDraft.id ? "Edit pitch" : "Create pitch",
           "pitch-view": "Pitch details",
+          "instruction-search": "Instruction search",
+          "instruction-form": instructionFormState === "saved" ? `Instruction ${instructionSaveMode}` : instructionDraft.id ? "Edit instruction" : "Create instruction",
+          "instruction-view": "Instruction details",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -401,7 +413,7 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form", "pitch-search", "pitch-form"].includes(activePage)) {
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form", "pitch-search", "pitch-form", "instruction-search", "instruction-form"].includes(activePage)) {
           try {
             if (activePage === "activity-search") renderActivitySearch(page);
             else if (activePage === "activity-create") renderActivityAdd(page);
@@ -412,7 +424,9 @@
             else if (activePage === "connexion-search") renderConnexionSearch(page);
             else if (activePage === "connexion-form") renderConnexionForm(page);
             else if (activePage === "pitch-search") renderPitchSearch(page);
-            else renderPitchForm(page);
+            else if (activePage === "pitch-form") renderPitchForm(page);
+            else if (activePage === "instruction-search") renderInstructionSearch(page);
+            else renderInstructionForm(page);
           } catch (error) {
             if (!(error instanceof PrototypeFormError)) throw error;
             setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
@@ -425,6 +439,7 @@
         else if (activePage === "tenancy-reports") renderTenancyReports();
         else if (activePage === "connexion-view") renderConnexionView();
         else if (activePage === "pitch-view") renderPitchView();
+        else if (activePage === "instruction-view") renderInstructionView();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -440,7 +455,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · ${counts.pitches} pitches · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · ${counts.pitches} pitches · ${counts.instructions} instructions · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -526,7 +541,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions} · Pitches: ${counts.pitches}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions} · Pitches: ${counts.pitches} · Instructions: ${counts.instructions}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -1998,6 +2013,139 @@
           setStatus(panel, `Could not load local pitch: ${error.message}`, "error");
         }
         panel.append(button("Return to Pitch Search", "secondary-button", () => navigateTo("pitch-search")));
+        content.append(panel);
+      }
+
+      function instructionFixture() {
+        return contract.pageContracts.find(item => item.id === "instruction-form").portabilityFixture;
+      }
+
+      function instructionLabel(options, value) {
+        return options.find(item => item.id === value)?.label || value;
+      }
+
+      function renderInstructionSearch(page) {
+        const fixture = instructionFixture();
+        content.append(renderContractForm(page.prototypeForm, instructionCriteria, {
+          searchTypes: [{ id: "all", label: "All types" }, ...fixture.types],
+          searchStatuses: [{ id: "all", label: "All statuses" }, ...fixture.statuses],
+        }, {
+          search: runInstructionSearch,
+          create: () => navigateTo("instruction-form"),
+        }));
+        const results = section("Instruction search results", "card");
+        if (instructionSearchState === "idle") {
+          results.append(element("p", "Search synthetic instructions in browser-local SQLite."));
+        } else if (instructionSearchState === "error") {
+          setStatus(results, instructionSearchError, "error");
+        } else if (instructionSearchState === "empty") {
+          results.append(element("p", "No local demo instructions matched these criteria."));
+        } else {
+          results.append(element("p", `${instructionSearchResults.length} local result${instructionSearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          instructionSearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.title));
+            summary.append(element("span", `Client: ${item.client} · Negotiator: ${item.negotiator || "Not specified"}`));
+            summary.append(element("span", `${item.referenceCode} · ${instructionLabel(fixture.types, item.instructionType)} · ${instructionLabel(fixture.statuses, item.status)}`));
+            row.append(summary, button("View instruction", "secondary-button", () => navigateTo("instruction-view", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+      }
+
+      function runInstructionSearch() {
+        try {
+          instructionSearchResults = localDatabase.instructionRows(instructionCriteria);
+          instructionSearchState = instructionSearchResults.length ? "data" : "empty";
+          instructionSearchError = "";
+        } catch (error) {
+          instructionSearchState = "error";
+          instructionSearchError = `Local SQLite instruction search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function createInstructionDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          title: details.title || "",
+          client: details.client || "",
+          billingClient: details.billingClient || "",
+          negotiator: details.negotiator || "",
+          serviceLine: details.serviceLine || "",
+          instructionType: details.instructionType || "",
+          status: details.status || "",
+        };
+      }
+
+      function renderInstructionForm(page) {
+        if (instructionFormState === "saved") {
+          const panel = section("Local SQLite save result", "card");
+          panel.append(element("p", `Instruction ${instructionSaveMode} in local SQLite. The change is saved in this browser.`));
+          panel.append(button("View this instruction", "secondary-button", () => navigateTo("instruction-view", instructionDraft)));
+          panel.append(button("Edit this instruction", "secondary-button", () => navigateTo("instruction-form", instructionDraft)));
+          panel.append(button("Create another instruction", "secondary-button", () => navigateTo("instruction-form")));
+          panel.append(button("Return to Instruction Search", "secondary-button", () => navigateTo("instruction-search")));
+          content.append(panel);
+          return;
+        }
+        const fixture = instructionFixture();
+        content.append(renderContractForm(page.prototypeForm, instructionDraft, {
+          types: fixture.types, statuses: fixture.statuses,
+        }, {
+          cancel: () => instructionDraft.id ? navigateTo("instruction-view", instructionDraft) : navigateTo("instruction-search"),
+          save: submitInstructionForm,
+        }, { isEdit: Boolean(instructionDraft.id), busy: instructionFormState === "saving" }));
+        if (instructionFormState === "error") setStatus(content, instructionFormError, "error");
+        if (instructionFormState === "saving") setStatus(content, "Saving the instruction to local SQLite…");
+      }
+
+      async function submitInstructionForm() {
+        const draft = instructionDraft;
+        const mode = draft.id ? "updated" : "created";
+        instructionFormState = "saving";
+        instructionFormError = "";
+        render();
+        try {
+          draft.id = await localDatabase.saveInstruction(draft);
+          refreshDatabaseStatus(`Instruction ${mode} in local SQLite.`);
+          if (instructionDraft !== draft) return;
+          instructionSaveMode = mode;
+          instructionFormState = "saved";
+        } catch (error) {
+          if (instructionDraft !== draft || activePage !== "instruction-form") {
+            showDatabaseError(`Local SQLite instruction save failed: ${error.message}`);
+          }
+          if (instructionDraft !== draft) return;
+          instructionFormState = "error";
+          instructionFormError = `Local SQLite instruction save failed: ${error.message}`;
+        }
+        if (activePage === "instruction-form") render();
+      }
+
+      function renderInstructionView() {
+        const panel = section("Local instruction details", "card");
+        try {
+          const item = localDatabase.instructionRows().find(row => row.id === selectedInstructionId);
+          if (!item) throw new Error("The demo instruction no longer exists in the local database.");
+          const fixture = instructionFixture();
+          panel.append(element("p", "Synthetic details only. Linked entities, billing, CDD, registration, status transitions and integrations are not implemented.", "muted"));
+          [
+            ["Reference", item.referenceCode], ["Title", item.title], ["Client", item.client],
+            ["Billing client", item.billingClient || "Not specified"], ["Negotiator", item.negotiator || "Not specified"],
+            ["Service line", item.serviceLine || "Not specified"], ["Illustrative type", instructionLabel(fixture.types, item.instructionType)],
+            ["Illustrative status", instructionLabel(fixture.statuses, item.status)],
+          ].forEach(([label, value]) => panel.append(element("p", `${label}: ${value}`)));
+          panel.append(button("Edit instruction", "secondary-button", () => navigateTo("instruction-form", item)));
+        } catch (error) {
+          setStatus(panel, `Could not load local instruction: ${error.message}`, "error");
+        }
+        panel.append(button("Return to Instruction Search", "secondary-button", () => navigateTo("instruction-search")));
         content.append(panel);
       }
 
@@ -3494,6 +3642,12 @@
           pitchFormError = "";
         }
         if (pageId === "pitch-view") selectedPitchId = candidate ? candidate.id : null;
+        if (pageId === "instruction-form") {
+          instructionDraft = createInstructionDraft(candidate || {});
+          instructionFormState = "editing";
+          instructionFormError = "";
+        }
+        if (pageId === "instruction-view") selectedInstructionId = candidate ? candidate.id : null;
         activePage = pageId;
         editing = false;
         if (pageId === "requirement-search" && requirementSearchState !== "idle") {
@@ -3510,6 +3664,10 @@
         }
         if (pageId === "pitch-search" && pitchSearchState !== "idle") {
           runPitchSearch();
+          return;
+        }
+        if (pageId === "instruction-search" && instructionSearchState !== "idle") {
+          runInstructionSearch();
           return;
         }
         render();
