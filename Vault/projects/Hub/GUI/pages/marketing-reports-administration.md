@@ -9,8 +9,8 @@ and [marketing-list create](Screenshots/Screenshot_Marketing_Lists_Create.jpeg).
 
 - `/marketingList/search`
 - `/marketingList/add`
-- `/marketingList/edit`
-- `/marketingList/view`
+- `/marketingList/edit/:marketingListId`
+- `/marketingList/view/:marketingListId`
 - `/marketingList/merge`
 
 ### Search
@@ -44,14 +44,31 @@ details.
 
 ### Merge
 
-Merge is a role-restricted selection flow. It searches lists, shows result and
-selected counts, requires confirmation, and then merges.
+The Marketeer-only menu entry opens a list-name search with result and selected
+counts. The Merge button is enabled when at least one list is selected and
+opens the add screen with the selected IDs. Saving that screen submits a create
+command containing those IDs. Server-side merge rules and effects require
+further verification.
 
 ## Reports
 
 The report page provides report selection, criteria, generation, preview, and
 download. Domain menu entries can open the same page with a report group
 already selected.
+
+## Portability prototype
+
+The [standalone prototype](../prototype/index.html) provides local Marketing
+Lists search, create, view, edit, synthetic contact membership and a merge
+simulation. The simulation requires two lists and creates a new list with
+deduplicated local contacts while leaving the sources unchanged; this is a
+prototype choice, not a verified production rule. It has no authentication or
+role enforcement, and does not implement consent, subscriptions, locking,
+uploads or marketing exports.
+
+Reports provides local count summaries and a synthetic CSV download, not the
+production report metadata, server-side criteria, viewer or report download.
+All prototype data is synthetic and persists only in the browser.
 
 ## Administration
 

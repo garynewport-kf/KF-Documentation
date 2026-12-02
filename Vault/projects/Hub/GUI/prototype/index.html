@@ -273,6 +273,22 @@
       let instructionFormError = "";
       let instructionSaveMode = "created";
       let selectedInstructionId = null;
+      let marketingCriteria = { searchText: "" };
+      let marketingSearchState = "idle";
+      let marketingSearchResults = [];
+      let marketingSearchError = "";
+      let marketingDraft = {};
+      let marketingSourceIds = [];
+      let marketingFormState = "editing";
+      let marketingFormError = "";
+      let selectedMarketingId = null;
+      let marketingViewError = "";
+      let marketingBusy = false;
+      let mergeSelection = new Set();
+      let mergeError = "";
+      let reportGroup = "overview";
+      let reportRows = null;
+      let reportError = "";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -392,6 +408,11 @@
           "instruction-search": "Instruction search",
           "instruction-form": instructionFormState === "saved" ? `Instruction ${instructionSaveMode}` : instructionDraft.id ? "Edit instruction" : "Create instruction",
           "instruction-view": "Instruction details",
+          "marketing-search": "Marketing list search",
+          "marketing-form": marketingFormState === "saved" ? "Marketing list saved" : marketingDraft.id ? "Edit marketing list" : "Create marketing list",
+          "marketing-view": "Marketing list details",
+          "marketing-merge": "Merge marketing lists",
+          report: "View reports",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -413,7 +434,7 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form", "pitch-search", "pitch-form", "instruction-search", "instruction-form"].includes(activePage)) {
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form", "pitch-search", "pitch-form", "instruction-search", "instruction-form", "marketing-search", "marketing-form"].includes(activePage)) {
           try {
             if (activePage === "activity-search") renderActivitySearch(page);
             else if (activePage === "activity-create") renderActivityAdd(page);
@@ -426,7 +447,9 @@
             else if (activePage === "pitch-search") renderPitchSearch(page);
             else if (activePage === "pitch-form") renderPitchForm(page);
             else if (activePage === "instruction-search") renderInstructionSearch(page);
-            else renderInstructionForm(page);
+            else if (activePage === "instruction-form") renderInstructionForm(page);
+            else if (activePage === "marketing-search") renderMarketingSearch(page);
+            else renderMarketingForm(page);
           } catch (error) {
             if (!(error instanceof PrototypeFormError)) throw error;
             setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
@@ -440,6 +463,9 @@
         else if (activePage === "connexion-view") renderConnexionView();
         else if (activePage === "pitch-view") renderPitchView();
         else if (activePage === "instruction-view") renderInstructionView();
+        else if (activePage === "marketing-view") renderMarketingView();
+        else if (activePage === "marketing-merge") renderMarketingMerge();
+        else if (activePage === "report") renderLocalReports();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -455,7 +481,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · ${counts.pitches} pitches · ${counts.instructions} instructions · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · ${counts.pitches} pitches · ${counts.instructions} instructions · ${counts.marketingLists} marketing lists · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -2149,6 +2175,214 @@
         content.append(panel);
       }
 
+      function renderMarketingSearch(page) {
+        content.append(renderContractForm(page.prototypeForm, marketingCriteria, {}, {
+          search: runMarketingSearch, create: () => navigateTo("marketing-form"),
+        }));
+        const panel = section("Marketing list search results");
+        if (marketingSearchState === "idle") panel.append(element("p", "Search synthetic lists in browser-local SQLite."));
+        else if (marketingSearchState === "error") setStatus(panel, marketingSearchError, "error");
+        else if (!marketingSearchResults.length) panel.append(element("p", "No local lists matched."));
+        else {
+          panel.append(element("p", `${marketingSearchResults.length} local result(s).`));
+          const rows = element("div", undefined, "repeatable-list");
+          marketingSearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.name), element("span", `Owner: ${item.owner} · Department: ${item.department}`),
+              element("span", `Created: ${item.createdAt.slice(0, 10)} · ${item.contactCount} local contacts`));
+            row.append(summary, button("View list", "secondary-button", () => navigateTo("marketing-view", item)));
+            rows.append(row);
+          });
+          panel.append(rows);
+        }
+        content.append(panel);
+      }
+
+      function runMarketingSearch() {
+        try {
+          marketingSearchResults = localDatabase.marketingListRows(marketingCriteria.searchText);
+          marketingSearchState = marketingSearchResults.length ? "data" : "empty";
+          marketingSearchError = "";
+        } catch (error) {
+          marketingSearchState = "error";
+          marketingSearchError = `Local list search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function renderMarketingForm(page) {
+        if (marketingFormState === "saved") {
+          const panel = section("Local SQLite save result");
+          panel.append(element("p", "List saved in this browser. No production marketing list was created or changed."));
+          panel.append(button("View this list", "secondary-button", () => navigateTo("marketing-view", marketingDraft)),
+            button("Create another list", "secondary-button", () => navigateTo("marketing-form")),
+            button("Return to Marketing List Search", "secondary-button", () => navigateTo("marketing-search")));
+          content.append(panel);
+          return;
+        }
+        if (marketingSourceIds.length) content.append(element("p", `Merge preview: ${marketingSourceIds.length} source lists. Their local contacts will be combined without duplicates; the source lists remain unchanged.`, "notice"));
+        content.append(renderContractForm(page.prototypeForm, marketingDraft, {}, {
+          cancel: () => marketingSourceIds.length ? navigateTo("marketing-merge") : marketingDraft.id ? navigateTo("marketing-view", marketingDraft) : navigateTo("marketing-search"),
+          save: submitMarketingForm,
+        }, { isEdit: Boolean(marketingDraft.id), busy: marketingFormState === "saving" }));
+        if (marketingFormState === "error") setStatus(content, marketingFormError, "error");
+        if (marketingFormState === "saving") setStatus(content, "Saving the local list…");
+      }
+
+      async function submitMarketingForm() {
+        const draft = marketingDraft;
+        const sources = [...marketingSourceIds];
+        marketingFormState = "saving";
+        render();
+        try {
+          draft.id = await localDatabase.saveMarketingList(draft, sources);
+          refreshDatabaseStatus("Marketing list saved in local SQLite.");
+          if (marketingDraft !== draft) return;
+          marketingFormState = "saved";
+        } catch (error) {
+          if (marketingDraft !== draft || activePage !== "marketing-form") showDatabaseError(`Local list save failed: ${error.message}`);
+          if (marketingDraft !== draft) return;
+          marketingFormState = "error";
+          marketingFormError = `Local list save failed: ${error.message}`;
+        }
+        if (activePage === "marketing-form") render();
+      }
+
+      function renderMarketingView() {
+        const panel = section("Local list details");
+        try {
+          const item = localDatabase.marketingListRows().find(row => row.id === selectedMarketingId);
+          if (!item) throw new Error("The local list no longer exists.");
+          panel.append(element("p", "Synthetic contacts only: no consent, subscription, locking, upload or production export is implemented.", "muted"));
+          [["Name", item.name], ["Owner", item.owner], ["Department", item.department], ["Topic", item.topic || "Not specified"]]
+            .forEach(([label, value]) => panel.append(element("p", `${label}: ${value}`)));
+          panel.append(button("Edit list", "secondary-button", () => navigateTo("marketing-form", item)));
+          const contacts = localDatabase.marketingListContacts(item.id);
+          const sectionNode = section("Synthetic contacts");
+          if (!contacts.length) sectionNode.append(element("p", "No local contacts on this list."));
+          contacts.forEach(contact => {
+            const row = element("div", undefined, "repeatable-item");
+            row.append(element("span", `${contact.displayName} · ${contact.email || "No email"}`));
+            const remove = button("Remove contact", "secondary-button", () => changeMarketingContact(item.id, contact.id, false));
+            remove.disabled = marketingBusy;
+            row.append(remove);
+            sectionNode.append(row);
+          });
+          const available = localDatabase.contactRows().filter(contact => !contacts.some(member => member.id === contact.id));
+          let selected = "";
+          const select = appendRuntimeSelect(sectionNode, "marketing-contact", "Add synthetic contact", selected, value => { selected = value; }, false, {
+            options: available.map(contact => ({ id: String(contact.id), label: contact.displayName })), disabled: marketingBusy,
+          });
+          select.options[0].textContent = "Select a local contact";
+          const add = button("Add contact", "secondary-button", () => {
+            if (!selected) {
+              marketingViewError = "Select a local contact first.";
+              render();
+              return;
+            }
+            changeMarketingContact(item.id, Number(selected), true);
+          });
+          add.disabled = marketingBusy || !available.length;
+          sectionNode.append(add);
+          panel.append(sectionNode);
+        } catch (error) {
+          setStatus(panel, `Could not load local list: ${error.message}`, "error");
+        }
+        if (marketingViewError) setStatus(panel, marketingViewError, "error");
+        panel.append(button("Return to Marketing List Search", "secondary-button", () => navigateTo("marketing-search")));
+        content.append(panel);
+      }
+
+      async function changeMarketingContact(listId, contactId, add) {
+        marketingBusy = true;
+        marketingViewError = "";
+        render();
+        try {
+          if (add) await localDatabase.addMarketingListContact(listId, contactId);
+          else await localDatabase.removeMarketingListContact(listId, contactId);
+        } catch (error) {
+          if (activePage !== "marketing-view" || selectedMarketingId !== listId) showDatabaseError(`Local contact change failed: ${error.message}`);
+          else marketingViewError = `Local contact change failed: ${error.message}`;
+        } finally {
+          marketingBusy = false;
+        }
+        if (activePage === "marketing-view") render();
+      }
+
+      function renderMarketingMerge() {
+        const panel = section("Select source lists");
+        panel.append(element("p", "Production Merge Lists is restricted to the Marketeer role. This prototype has no authentication or authorization and uses synthetic local data only.", "notice"));
+        panel.append(element("p", "Choose at least two lists. A new list will contain the union of their local contacts; the source lists will not be changed."));
+        try {
+          const items = localDatabase.marketingListRows();
+          if (!items.length) panel.append(element("p", "No local lists are available."));
+          items.forEach(item => appendCheckbox(panel, `merge-${item.id}`, `${item.name} (${item.contactCount} contacts)`, mergeSelection.has(item.id),
+            checked => checked ? mergeSelection.add(item.id) : mergeSelection.delete(item.id)));
+          panel.append(button("Continue to new list", "primary-button", () => {
+            if (mergeSelection.size < 2) {
+              mergeError = "Select at least two source lists.";
+              render();
+              return;
+            }
+            navigateTo("marketing-form", { sourceIds: [...mergeSelection] });
+          }));
+        } catch (error) {
+          setStatus(panel, `Could not load local lists: ${error.message}`, "error");
+        }
+        if (mergeError) setStatus(panel, mergeError, "error");
+        content.append(panel);
+      }
+
+      function renderLocalReports() {
+        const panel = section("Synthetic local reports");
+        panel.append(element("p", "Local SQLite summaries and CSV only. Production report metadata, criteria, preview and download are not connected.", "notice"));
+        const options = [
+          { id: "overview", label: "Overview counts" }, { id: "requirements", label: "Requirements by status" },
+          { id: "tenancies", label: "Tenancies by phase" }, { id: "pitches", label: "Pitches by result" },
+          { id: "instructions", label: "Instructions by status" },
+        ];
+        const select = appendRuntimeSelect(panel, "report-selection", "Local summary", reportGroup, value => {
+          reportGroup = value;
+          reportRows = null;
+          reportError = "";
+          render();
+        }, true, { options });
+        select.options[0].textContent = "Select a local summary";
+        panel.append(button("Generate summary", "primary-button", () => {
+          try {
+            reportRows = localDatabase.localReport(reportGroup);
+            reportError = "";
+          } catch (error) {
+            reportRows = null;
+            reportError = `Local report failed: ${error.message}`;
+          }
+          render();
+        }));
+        if (reportError) setStatus(panel, reportError, "error");
+        if (reportRows) {
+          if (!reportRows.length) panel.append(element("p", "No local records for this summary."));
+          else reportRows.forEach(row => panel.append(element("p", `${row.label}: ${row.count}`)));
+          panel.append(button("Download synthetic CSV", "secondary-button", () => {
+            const csvCell = value => {
+              let text = String(value);
+              if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+              return `"${text.replace(/"/g, '""')}"`;
+            };
+            const csv = ["Label,Count", ...reportRows.map(row => `${csvCell(row.label)},${csvCell(row.count)}`)].join("\r\n");
+            const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+            const link = element("a");
+            link.href = url;
+            link.download = `synthetic-${reportGroup}.csv`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }));
+        }
+        content.append(panel);
+      }
+
       function runPropertySearch(page) {
         propertySearchState = "loading";
         render();
@@ -3648,6 +3882,20 @@
           instructionFormError = "";
         }
         if (pageId === "instruction-view") selectedInstructionId = candidate ? candidate.id : null;
+        if (pageId === "marketing-form") {
+          marketingDraft = { id: candidate?.id || null, name: candidate?.name || "", owner: candidate?.owner || "", department: candidate?.department || "", topic: candidate?.topic || "" };
+          marketingSourceIds = candidate?.sourceIds ? [...candidate.sourceIds] : [];
+          marketingFormState = "editing";
+          marketingFormError = "";
+        }
+        if (pageId === "marketing-view") {
+          selectedMarketingId = candidate ? candidate.id : null;
+          marketingViewError = "";
+        }
+        if (pageId === "marketing-merge") {
+          if (activePage !== "marketing-form") mergeSelection = new Set();
+          mergeError = "";
+        }
         activePage = pageId;
         editing = false;
         if (pageId === "requirement-search" && requirementSearchState !== "idle") {
@@ -3668,6 +3916,10 @@
         }
         if (pageId === "instruction-search" && instructionSearchState !== "idle") {
           runInstructionSearch();
+          return;
+        }
+        if (pageId === "marketing-search" && marketingSearchState !== "idle") {
+          runMarketingSearch();
           return;
         }
         render();

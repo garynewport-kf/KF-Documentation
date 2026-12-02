@@ -66,6 +66,8 @@ test("v3 migration preserves existing records and saved searches", async () => {
   previous.run(`
     UPDATE contacts SET first_name = 'MigrationSentinel' WHERE id = 1;
     UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE marketing_list_contacts;
+    DROP TABLE marketing_lists;
     DROP TABLE instructions;
     DROP TABLE pitches;
     DROP TABLE connexions;
@@ -92,6 +94,8 @@ test("v4 migration preserves tenancy edits and saved searches", async () => {
   previous.run(`
     UPDATE tenancies SET property = 'TenancySentinel' WHERE id = 1;
     UPDATE requirements SET description = 'RequirementSentinel' WHERE id = 1;
+    DROP TABLE marketing_list_contacts;
+    DROP TABLE marketing_lists;
     DROP TABLE instructions;
     DROP TABLE pitches;
     DROP TABLE connexions;
@@ -115,6 +119,8 @@ test("v5 migration preserves ConneXion edits and other data", async () => {
   previous.run(`
     UPDATE connexions SET contact = 'ConnexionSentinel' WHERE id = 1;
     UPDATE tenancies SET property = 'TenancySentinel' WHERE id = 1;
+    DROP TABLE marketing_list_contacts;
+    DROP TABLE marketing_lists;
     DROP TABLE instructions;
     DROP TABLE pitches;
     PRAGMA user_version = 5;
@@ -137,6 +143,8 @@ test("v6 migration preserves pitch and other existing data", async () => {
   previous.run(`
     UPDATE pitches SET project_title = 'PitchSentinel' WHERE id = 1;
     UPDATE connexions SET contact = 'ConnexionSentinel' WHERE id = 1;
+    DROP TABLE marketing_list_contacts;
+    DROP TABLE marketing_lists;
     DROP TABLE instructions;
     PRAGMA user_version = 6;
   `);
@@ -147,6 +155,59 @@ test("v6 migration preserves pitch and other existing data", async () => {
   assert.equal(db.pitchRows({ searchText: "PitchSentinel" }).length, 1);
   assert.equal(db.connexionRows({ searchText: "ConnexionSentinel" }).length, 1);
   assert.equal(db.tenancySavedSearches().length, 1);
+});
+
+test("v7 migration preserves records and saved searches", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  await db.saveRequirementSearch("Existing", { searchText: "sample", type: "all", status: "all" });
+  const SQL = await harness.sql();
+  const previous = new SQL.Database(new Uint8Array(harness.snapshot()));
+  previous.run(`
+    UPDATE instructions SET title = 'InstructionSentinel' WHERE id = 1;
+    DROP TABLE marketing_list_contacts;
+    DROP TABLE marketing_lists;
+    PRAGMA user_version = 7;
+  `);
+  harness.setSnapshot(previous.export().buffer);
+  previous.close();
+  db = await harness.initialize();
+  assert.equal(db.instructionRows({ searchText: "InstructionSentinel" }).length, 1);
+  assert.equal(db.requirementSavedSearches().length, 1);
+  assert.equal(db.marketingListRows().length, 2);
+  assert.equal(db.marketingListContacts(db.marketingListRows()[0].id).length, 2);
+});
+
+test("marketing lists persist, merge distinct contacts without changing sources, and reset", async () => {
+  const harness = createHarness();
+  let db = await harness.initialize();
+  const sources = db.marketingListRows();
+  const originals = sources.map(list => db.marketingListContacts(list.id).map(contact => contact.id));
+  const draft = { name: "Synthetic merge", owner: "Demo", department: "Test", topic: "" };
+  await assert.rejects(db.saveMarketingList(draft, [sources[0].id]), /at least two/);
+  await assert.rejects(db.saveMarketingList(draft, [sources[0].id, 999999]), /no longer exists/);
+  draft.id = await db.saveMarketingList(draft, sources.map(list => list.id));
+  assert.equal(db.marketingListContacts(draft.id).length, new Set(originals.flat()).size);
+  assert.deepEqual(sources.map(list => db.marketingListContacts(list.id).map(contact => contact.id)), originals);
+  draft.name = "Updated merge";
+  await db.saveMarketingList(draft);
+  const member = db.marketingListContacts(draft.id)[0];
+  await assert.rejects(db.addMarketingListContact(draft.id, member.id), /already/);
+  await db.removeMarketingListContact(draft.id, member.id);
+  await db.addMarketingListContact(draft.id, member.id);
+  db = await harness.initialize();
+  assert.equal(db.marketingListRows("updated merge")[0].id, draft.id);
+  assert.equal(db.marketingListRows("demo").length, 3);
+  assert.equal(db.marketingListContacts(draft.id).length, new Set(originals.flat()).size);
+  assert.equal(db.localReport("overview").find(row => row.label === "Marketing lists").count, 3);
+  for (const group of ["requirements", "tenancies", "pitches", "instructions"]) {
+    assert.ok(db.localReport(group).length > 0);
+  }
+  assert.throws(() => db.localReport("unknown"), /Unknown/);
+  await db.reset();
+  assert.equal(db.marketingListRows().length, 2);
+  assert.equal(db.marketingListRows("updated merge").length, 0);
+  assert.equal(db.marketingListContacts(db.marketingListRows()[0].id).length, 2);
 });
 
 test("instruction create, edit, filter, reload and reset", async () => {

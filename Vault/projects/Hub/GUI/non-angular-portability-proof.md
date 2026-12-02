@@ -13,10 +13,12 @@ Create/Edit form. The Requirements menu offers Search, saved searches,
 representative Create/Edit, and a local status summary. The Tenancies menu
 offers Search, saved searches, and a local summary, with a prototype-only
 create action and simplified view/edit screens. The ConneXions, Pitches, and Instructions menus offer
-Search and Create with simplified view/edit. Response and lookup scenarios
+Search and Create with simplified view/edit. Marketing Lists adds Search,
+Create, view/edit, local contact membership, and a non-destructive merge
+simulation. Reports offers synthetic count previews and CSV downloads. Response and lookup scenarios
 are synthetic fixtures; the proof is not a replacement GUI and does
 not persist real business data. Synthetic contacts, companies, properties,
-activities, requirements, tenancies, ConneXions, pitches, instructions, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
+activities, requirements, tenancies, ConneXions, pitches, instructions, marketing lists and memberships, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
 browser. Create/update operations and dashboard layout changes persist locally
 in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
@@ -72,9 +74,23 @@ billing clients, negotiators, and service lines. Type and status codes are
 source-derived fixtures rather than runtime IDs; editing the status does not
 implement production transitions, CDD, billing, registration, or integrations.
 
+Marketing List Search filters local lists by synthetic name, owner or
+department; the compact form creates and edits local headers. The detail screen
+adds or removes existing local synthetic contacts. Merge selects at least two
+source lists and saves a new list with deduplicated contacts, leaving sources
+unchanged. This is a prototype rule, not a verified production merge rule.
+The production menu restricts merge to Marketeers; the prototype has no
+authentication or authorization. Consent, subscriptions, locking, uploads and
+production exports are not implemented.
+
+The Reports menu offers local counts by entity, requirement status, tenancy
+phase, pitch result or instruction status, plus a synthetic CSV download.
+Neither the counts nor the CSV reproduce production report metadata, criteria,
+rendering or downloads.
+
 ### Declarative forms
 
-The Activity, Requirement, Tenancy, ConneXion, Pitch, and Instruction search and create/edit forms are contract-driven.
+The Activity, Requirement, Tenancy, ConneXion, Pitch, Instruction, and Marketing List search and create/edit forms are contract-driven.
 Their `prototypeForm` definitions contain a JSON Schema for the form data and
 a separate layout with fields, option-source names, and named actions. A
 shared renderer builds the controls and buttons and validates on submission;
@@ -95,8 +111,8 @@ the contract structure; it is not loaded by the prototype at runtime.
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 30 referenced operation IDs
-  resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
+  parses with 856 paths and 953 operations; referenced operations resolve by
+  path, method and ID. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
   header links back to the GUI documentation page.
@@ -129,6 +145,13 @@ the contract structure; it is not loaded by the prototype at runtime.
   required fields, create/view/edit, reload persistence, and a 390px viewport.
   The database test also covers upgrading a version-4 snapshot with tenancy
   edits and saved searches, plus ConneXion writes, filtering, and reset.
+  Marketing List checks exercised menu entries, local search, merge selection
+  validation, creation of a deduplicated local list, contact addition and
+  removal, required-field validation, editing, and reload persistence. Database tests cover migration from version 7 with
+  existing edits and saved searches, source preservation, membership and reset,
+  and local report queries. Report preview and generated CSV content were
+  checked in the browser; the browser test environment did not expose a
+  download event, so actual file delivery was not verified.
   Pitch browser checks exercised search, result filtering, empty results,
   required fields, invalid and out-of-order dates, create/view/edit, reload
   persistence, and a 390px viewport. Database tests cover upgrading a version-5
@@ -203,6 +226,9 @@ the contract structure; it is not loaded by the prototype at runtime.
   client, negotiator, and service line are unlinked text fixtures. Production
   conditional validation, transitions, billing, registration, CDD, links and
   integrations remain unimplemented.
+- Marketing List membership and merge are illustrative local operations, not
+  production contact, consent, subscription or authorization behavior.
+  Synthetic report counts and CSV do not invoke the reporting service.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -218,7 +244,7 @@ the contract structure; it is not loaded by the prototype at runtime.
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
-  Activity, Requirement, Tenancy, ConneXion, Pitch, and Instruction Search and Create flows. Property lookups, map/geocoding, full
+  Activity, Requirement, Tenancy, ConneXion, Pitch, Instruction and Marketing List flows, plus local report summaries. Property lookups, map/geocoding, full
   conditional property/activity schemas, and API responses remain runtime
   dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local

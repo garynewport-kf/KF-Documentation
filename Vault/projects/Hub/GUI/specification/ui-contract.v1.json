@@ -53,6 +53,10 @@
     { "id": "connexion-form", "path": "/referral/add", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#referral", "coverage": "source-derived; edit uses /referral/edit/:referralId" },
     { "id": "connexion-view", "path": "/referral/:referralId", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#referral", "coverage": "source-derived" },
     { "id": "marketing-list", "path": "/marketingList", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "marketing-search", "path": "/marketingList/search", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "marketing-form", "path": "/marketingList/add", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived; edit uses /marketingList/edit/:marketingListId" },
+    { "id": "marketing-view", "path": "/marketingList/view/:marketingListId", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
+    { "id": "marketing-merge", "path": "/marketingList/merge", "access": "role-protected", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived; production menu requires Marketeer" },
     { "id": "report", "path": "/report", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
     { "id": "administration", "path": "/administration", "access": "role-protected", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
     { "id": "configuration", "path": "/config", "access": "system-administrator", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
@@ -146,6 +150,18 @@
         { "id": "instruction-search", "label": "Search", "pageId": "instruction-search" },
         { "id": "instruction-create", "label": "Create", "pageId": "instruction-form" }
       ]
+    },
+    {
+      "id": "marketing-lists", "kind": "group", "label": "Marketing Lists",
+      "items": [
+        { "id": "marketing-search", "label": "Search", "pageId": "marketing-search" },
+        { "id": "marketing-create", "label": "Create", "pageId": "marketing-form" },
+        { "id": "marketing-merge", "label": "Merge Lists", "pageId": "marketing-merge" }
+      ]
+    },
+    {
+      "id": "reports", "kind": "group", "label": "Reports",
+      "items": [{ "id": "view-reports", "label": "View Reports", "pageId": "report" }]
     }
   ],
   "pageContracts": [
@@ -1630,6 +1646,75 @@
       "actions": [{ "id": "edit-instruction", "trigger": "Edit local synthetic data." }],
       "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
       "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/instruction/instruction-view" }, { "kind": "prototype", "source": "Production relationships, statuses and workflows are not simulated." }]
+    },
+    {
+      "id": "marketing-search", "route": "/marketingList/search", "contractRef": "../pages/marketing-reports-administration.md",
+      "regions": [{ "id": "marketing-search", "role": "search", "summary": "Search synthetic marketing lists by name, owner or department." }],
+      "controls": [{ "id": "marketing-query", "kind": "search", "label": "Name, owner or department" }],
+      "actions": [{ "id": "marketing-search-action", "trigger": "Search locally." }],
+      "operations": [{ "operationId": "SearchMarketingLists", "method": "POST", "path": "/marketingLists/search" }],
+      "states": [{ "id": "idle", "meaning": "Awaiting search." }, { "id": "data", "meaning": "Local matches." }, { "id": "empty", "meaning": "No local matches." }, { "id": "error", "meaning": "Local query failed." }],
+      "prototypeForm": {
+        "dataSchema": { "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": { "searchText": { "type": "string" } }, "required": ["searchText"] },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [{ "id": "marketing-query", "property": "searchText", "label": "Name, owner or department", "widget": "search" }],
+          "actions": [{ "action": "search", "label": "Search lists", "kind": "submit", "style": "primary-button" }, { "action": "create", "label": "Create list", "kind": "button", "style": "secondary-button" }]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/marketing-list/marketing-list-search" }, { "kind": "prototype", "source": "Reduced local text search; no production lookups." }]
+    },
+    {
+      "id": "marketing-form", "route": "/marketingList/add", "contractRef": "../pages/marketing-reports-administration.md",
+      "regions": [{ "id": "marketing-form", "role": "form", "summary": "Create or edit a representative synthetic list header." }],
+      "controls": [{ "id": "marketing-name", "kind": "text", "label": "List name" }],
+      "actions": [{ "id": "marketing-save", "trigger": "Save a local list; merge creates a new list." }],
+      "operations": [{ "operationId": "CreateMarketingList", "method": "POST", "path": "/marketingLists" }, { "operationId": "UpdateMarketingList", "method": "PUT", "path": "/marketingLists" }],
+      "states": [{ "id": "editing", "meaning": "Enter local details." }, { "id": "saving", "meaning": "Local write pending." }, { "id": "saved", "meaning": "Local record saved." }, { "id": "error", "meaning": "Local write failed." }],
+      "prototypeForm": {
+        "dataSchema": { "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }, "owner": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }, "department": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" }, "topic": { "type": "string", "maxLength": 200 } },
+          "required": ["name", "owner", "department"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Synthetic list details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "Illustrative text only; production type, send type, salutation, subscriptions and validation are not implemented.",
+          "fields": [
+            { "id": "marketing-name", "property": "name", "label": "List name", "widget": "text" },
+            { "id": "marketing-owner", "property": "owner", "label": "Owner (synthetic text)", "widget": "text" },
+            { "id": "marketing-department", "property": "department", "label": "Department (synthetic text)", "widget": "text" },
+            { "id": "marketing-topic", "property": "topic", "label": "Topic (synthetic text)", "widget": "text" }
+          ],
+          "actions": [{ "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" }, { "action": "save", "label": "Save list", "editLabel": "Update list", "kind": "submit", "style": "primary-button" }]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/marketing-list/marketing-list-add" }, { "kind": "prototype", "source": "Reduced synthetic form; no subscriptions or production validation." }]
+    },
+    {
+      "id": "marketing-view", "route": "/marketingList/view/:marketingListId", "contractRef": "../pages/marketing-reports-administration.md",
+      "regions": [{ "id": "marketing-details", "role": "region", "summary": "View a local list and manage its synthetic contacts." }],
+      "controls": [{ "id": "marketing-contacts", "kind": "list", "label": "Local contacts" }],
+      "actions": [{ "id": "marketing-edit", "trigger": "Edit local details." }],
+      "operations": [{ "operationId": "GetMarketingList", "method": "GET", "path": "/marketingLists/{Id}" }],
+      "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local operation failed." }],
+      "evidence": [{ "kind": "prototype", "source": "Local contacts are not consent or subscription records; no uploads, locking or production exports." }]
+    },
+    {
+      "id": "marketing-merge", "route": "/marketingList/merge", "contractRef": "../pages/marketing-reports-administration.md",
+      "regions": [{ "id": "marketing-merge", "role": "region", "summary": "Select local lists and create a new list with their deduplicated synthetic contacts." }],
+      "controls": [{ "id": "merge-selection", "kind": "list", "label": "Source lists" }],
+      "actions": [{ "id": "merge-next", "trigger": "Continue to a new local list; sources remain unchanged." }],
+      "states": [{ "id": "data", "meaning": "Select lists." }, { "id": "error", "meaning": "Selection or local operation failed." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/marketing-list/marketing-lists-merge" }, { "kind": "prototype", "source": "Production menu requires Marketeer; prototype has no authentication or authorization." }]
+    },
+    {
+      "id": "report", "route": "/report", "contractRef": "../pages/marketing-reports-administration.md",
+      "regions": [{ "id": "report-preview", "role": "region", "summary": "Select and preview synthetic local summaries, not production reports." }],
+      "controls": [{ "id": "report-selection", "kind": "select", "label": "Local summary" }],
+      "actions": [{ "id": "report-generate", "trigger": "Generate a local summary." }, { "id": "report-download", "trigger": "Download the synthetic summary as CSV." }],
+      "operations": [{ "operationId": "GetReportsMetadata", "method": "GET", "path": "/reports" }, { "operationId": "DownloadReport", "method": "GET", "path": "/reports/download/{reportId}" }],
+      "states": [{ "id": "idle", "meaning": "Select a summary." }, { "id": "data", "meaning": "Local preview." }, { "id": "empty", "meaning": "No local records." }, { "id": "error", "meaning": "Local query failed." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/report/report-view" }, { "kind": "prototype", "source": "Local counts and CSV are not production report metadata, rendering or downloads." }]
     }
   ],
   "runtimeDependencies": [

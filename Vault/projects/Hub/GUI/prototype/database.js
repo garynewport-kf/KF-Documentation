@@ -599,6 +599,99 @@
     });
   }
 
+  function marketingListRows(searchText = "") {
+    const text = searchText.trim();
+    return selectRows(
+      `SELECT m.id, m.name, m.owner, m.department, m.topic, m.created_at AS createdAt,
+              (SELECT COUNT(*) FROM marketing_list_contacts c WHERE c.list_id = m.id) AS contactCount
+       FROM marketing_lists m
+       WHERE (? = '' OR LOWER(m.name || ' ' || m.owner || ' ' || m.department) LIKE ?)
+       ORDER BY m.name COLLATE NOCASE, m.id`,
+      [text, `%${text.toLowerCase()}%`],
+    );
+  }
+
+  function saveMarketingList(draft, sourceIds = []) {
+    const now = new Date().toISOString();
+    return runTransaction(() => {
+      if (draft.id) {
+        if (sourceIds.length) throw new Error("Cannot merge into an existing local list.");
+        sql.run("UPDATE marketing_lists SET name = ?, owner = ?, department = ?, topic = ?, updated_at = ? WHERE id = ?",
+          [draft.name.trim(), draft.owner.trim(), draft.department.trim(), draft.topic.trim(), now, draft.id]);
+        if (sql.getRowsModified() !== 1) throw new Error("The marketing list no longer exists in the local database.");
+        return draft.id;
+      }
+      if (sourceIds.length && (sourceIds.length < 2 || new Set(sourceIds).size !== sourceIds.length)) {
+        throw new Error("Select at least two distinct lists to merge.");
+      }
+      sourceIds.forEach(id => {
+        if (!selectOne("SELECT id FROM marketing_lists WHERE id = ?", [id])) {
+          throw new Error("A selected source list no longer exists.");
+        }
+      });
+      sql.run("INSERT INTO marketing_lists (name, owner, department, topic, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        [draft.name.trim(), draft.owner.trim(), draft.department.trim(), draft.topic.trim(), now, now]);
+      const id = selectOne("SELECT last_insert_rowid() AS id").id;
+      sourceIds.forEach(sourceId => {
+        sql.run(`INSERT OR IGNORE INTO marketing_list_contacts (list_id, contact_id)
+                 SELECT ?, contact_id FROM marketing_list_contacts WHERE list_id = ?`, [id, sourceId]);
+      });
+      return id;
+    });
+  }
+
+  function marketingListContacts(id) {
+    if (!selectOne("SELECT id FROM marketing_lists WHERE id = ?", [id])) {
+      throw new Error("The marketing list no longer exists in the local database.");
+    }
+    return selectRows(
+      `SELECT c.id, c.first_name || ' ' || c.last_name AS displayName, c.email
+       FROM marketing_list_contacts m JOIN contacts c ON c.id = m.contact_id
+       WHERE m.list_id = ? ORDER BY c.last_name COLLATE NOCASE, c.first_name COLLATE NOCASE, c.id`, [id],
+    );
+  }
+
+  function addMarketingListContact(listId, contactId) {
+    return runTransaction(() => {
+      if (!selectOne("SELECT id FROM marketing_lists WHERE id = ?", [listId]) ||
+          !selectOne("SELECT id FROM contacts WHERE id = ?", [contactId])) {
+        throw new Error("The list or contact no longer exists in the local database.");
+      }
+      if (selectOne("SELECT list_id FROM marketing_list_contacts WHERE list_id = ? AND contact_id = ?", [listId, contactId])) {
+        throw new Error("This contact is already on the local list.");
+      }
+      sql.run("INSERT INTO marketing_list_contacts (list_id, contact_id) VALUES (?, ?)", [listId, contactId]);
+    });
+  }
+
+  function removeMarketingListContact(listId, contactId) {
+    return runTransaction(() => {
+      sql.run("DELETE FROM marketing_list_contacts WHERE list_id = ? AND contact_id = ?", [listId, contactId]);
+      if (sql.getRowsModified() !== 1) throw new Error("The contact is no longer on the local list.");
+    });
+  }
+
+  function localReport(group) {
+    const statements = {
+      overview: `SELECT 'Contacts' AS label, (SELECT COUNT(*) FROM contacts) AS count UNION ALL
+                 SELECT 'Companies', (SELECT COUNT(*) FROM companies) UNION ALL
+                 SELECT 'Properties', (SELECT COUNT(*) FROM properties) UNION ALL
+                 SELECT 'Activities', (SELECT COUNT(*) FROM activities) UNION ALL
+                 SELECT 'Requirements', (SELECT COUNT(*) FROM requirements) UNION ALL
+                 SELECT 'Tenancies', (SELECT COUNT(*) FROM tenancies) UNION ALL
+                 SELECT 'ConneXions', (SELECT COUNT(*) FROM connexions) UNION ALL
+                 SELECT 'Pitches', (SELECT COUNT(*) FROM pitches) UNION ALL
+                 SELECT 'Instructions', (SELECT COUNT(*) FROM instructions) UNION ALL
+                 SELECT 'Marketing lists', (SELECT COUNT(*) FROM marketing_lists)`,
+      requirements: "SELECT status AS label, COUNT(*) AS count FROM requirements GROUP BY status ORDER BY status",
+      tenancies: "SELECT phase AS label, COUNT(*) AS count FROM tenancies GROUP BY phase ORDER BY phase",
+      pitches: "SELECT result AS label, COUNT(*) AS count FROM pitches GROUP BY result ORDER BY result",
+      instructions: "SELECT status AS label, COUNT(*) AS count FROM instructions GROUP BY status ORDER BY status",
+    };
+    if (!Object.prototype.hasOwnProperty.call(statements, group)) throw new Error("Unknown local report.");
+    return selectRows(statements[group]);
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -641,8 +734,23 @@
               (SELECT COUNT(*) FROM tenancies) AS tenancies,
               (SELECT COUNT(*) FROM connexions) AS connexions,
               (SELECT COUNT(*) FROM pitches) AS pitches,
-              (SELECT COUNT(*) FROM instructions) AS instructions`,
+              (SELECT COUNT(*) FROM instructions) AS instructions,
+              (SELECT COUNT(*) FROM marketing_lists) AS marketingLists`,
     );
+  }
+
+  function seedMarketingLists() {
+    const now = "2026-01-15T12:00:00.000Z";
+    [
+      { name: "Sampletown updates", owner: "Avery Demo", department: "Residential", topic: "Local updates" },
+      { name: "Example City briefing", owner: "Morgan Demo", department: "Commercial", topic: "Market briefing" },
+    ].forEach((item, index) => {
+      sql.run("INSERT INTO marketing_lists (name, owner, department, topic, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        [item.name, item.owner, item.department, item.topic, now, now]);
+      const listId = selectOne("SELECT last_insert_rowid() AS id").id;
+      const contacts = selectRows("SELECT id FROM contacts ORDER BY id LIMIT 2 OFFSET ?", [index]);
+      contacts.forEach(contact => sql.run("INSERT INTO marketing_list_contacts (list_id, contact_id) VALUES (?, ?)", [listId, contact.id]));
+    });
   }
 
   function seedInstructions() {
@@ -1247,6 +1355,41 @@
       }
     }
 
+    if (version < 8) {
+      const backup = sql.export();
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE marketing_lists (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            owner TEXT NOT NULL,
+            department TEXT NOT NULL,
+            topic TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE TABLE marketing_list_contacts (
+            list_id INTEGER NOT NULL,
+            contact_id INTEGER NOT NULL,
+            PRIMARY KEY (list_id, contact_id)
+          );
+        `);
+        seedMarketingLists();
+        sql.run("PRAGMA user_version = 8");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase(backup);
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -1277,12 +1420,20 @@
       savePitch,
       instructionRows,
       saveInstruction,
+      marketingListRows,
+      saveMarketingList,
+      marketingListContacts,
+      addMarketingListContact,
+      removeMarketingListContact,
+      localReport,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
       saveDashboard,
       getCounts,
       reset: async () => runTransaction(() => {
+        sql.run("DELETE FROM marketing_list_contacts");
+        sql.run("DELETE FROM marketing_lists");
         sql.run("DELETE FROM contacts");
         sql.run("DELETE FROM companies");
         sql.run("DELETE FROM properties");
@@ -1304,6 +1455,7 @@
         seedConnexions();
         seedPitches();
         seedInstructions();
+        seedMarketingLists();
       }),
     });
   }
