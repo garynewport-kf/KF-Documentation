@@ -116,6 +116,32 @@ Sources: Angular `dashboard/view/dashboard-view.component.html`,
 `dashboard/components/dashboard-history/`. No task list or preference was
 changed for this trace.
 
+### Task-list row actions
+
+The following describes the client source for selected row actions. No task,
+note, viewing or callback was changed, and save outcomes are not established.
+
+| Action or field | Source-derived behavior |
+|---|---|
+| Preview | The preview button opens an entity-specific preview for Activity, Requirement, Tenancy, Contact, Referral or Viewing; the handler returns without opening one for other entity types. If text is selected, it returns before opening a preview. |
+| Row navigation and edit | A row or its linked fields normally navigate to the corresponding entity view; a non-draft viewing instead opens its preview. The edit button is rendered when the row's `isEditAllowed` flag is true; viewing edit opens an appointment modal instead of an entity edit route. A draft viewing's normal row navigation targets its parent, with an Overview/viewings-section context; its preview button still opens the viewing preview. |
+| Edit flag | The row model initializes `isEditAllowed` to true. During result mapping the view sets it false for market-appraisal-feedback or pre-appraisal categories with PreAppraisal status when the row date is on or before the configured auto-lock cutoff. This describes the client button, not the outcome of an update. |
+| Date editing | A row in the configured Received Accepted Past Review referral category uses the inline date editor; otherwise callback categories use a separate inline callback-date action. Other dates navigate to the record. Both date configs mark the field required. The inline editor supplies the start of the day captured when the component is created as its `greaterThan` input; exact boundary and long-lived-page behavior need verification. |
+| Date submission | The inline form validates before emitting a date; Cancel leaves edit mode. Referral date save sends the row ID, category, date and version, then searches the current page on success. Callback date save sends the negotiator ID and version through the relevant Contact, Tenancy, Activity or Requirement service, with callback reason and other reason set to null in the command, and schedules a first-page refresh on success. Whether those nulls clear stored reasons is unverified. |
+| Notes and feedback | Latest-note text is displayed up to 250 characters with an ellipsis when longer, and a flag icon is shown when its flag level is truthy. The add button depends on `isAddNoteAllowed`, which this row model initially sets true. Viewing opens a post-viewing comment panel; a market-appraisal-feedback Activity opens its feedback panel; other rows open a notes panel after any required Activity or Requirement preview is loaded. |
+
+The inline date component emits its save event without itself leaving edit
+mode or setting its `isSaving` flag. It leaves edit mode when the selected
+date input changes or Cancel is used. Whether a successful or failed request
+replaces the row, preserves the editor or gives sufficient feedback must be
+checked in isolated component tests.
+
+Sources: Angular `dashboard/dashboard-task-list-view/`,
+`dashboard/components/date-edit-inline/` and
+`common/models/business/dashboard/task-list-dashboard-view-model.ts`.
+The checked-in task-list specs include selected preview and date-dispatch
+cases; they were not run for this documentation trace.
+
 ## Product review decisions
 
 On 2026-12-02, the user confirmed they can approve these decisions for the
