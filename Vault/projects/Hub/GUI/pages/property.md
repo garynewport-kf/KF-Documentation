@@ -79,8 +79,10 @@ address fields and their configuration.
 The shared form's Development-specific manager, office, agency and agent
 configuration is reconciled separately in
 [property asset pages](./property-assets.md#development-form-variants).
-Building/Estate commands, all dynamic attribute definitions, mapping checks,
-other nested controls and live API behaviour remain unverified.
+[Building and Estate reconciliation](./property-assets.md#building-form-and-floor-reconciliation)
+covers selected commands and relationship controls. All dynamic attribute
+definitions, remaining mapping checks, other nested controls and live API
+behaviour remain unverified.
 
 Source: `property-add-edit` component, template, config and schema;
 `common/models/commands/property/create-or-update-property-command.ts`;

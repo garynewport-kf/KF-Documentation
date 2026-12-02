@@ -59,6 +59,51 @@ Source: Angular `property-add-edit.config.ts`, template and component;
 - floors or areas;
 - activities, attachments, and notes.
 
+### Building form and floor reconciliation
+
+The shared Property form selects Building configuration for residential and
+commercial Building types. Its breakdown is shown on update, not create.
+The observations below cover selected paths, not all rules or live behavior.
+
+| Field or group | Client behavior | Selected server behavior |
+|---|---|---|
+| Property type and division | Property type is required. On update the type selector is disabled for a Building; on create, a Building already linked to a Development disables both type and division changes. | Create/update check the division enum. Their command validators require an address but do not themselves contain the Property command's type-definition rule; the attribute mapper separately checks whether submitted attributes are allowed for the type and country. Do not infer the full accepted type set from these checks. |
+| Address | Main and alternative address use the shared controls. External address lookup is configured only when the model has no property ID. | Create/update validate the main and any alternate address. Update rejects a main or alternate address change by a non-Data Administrator when the existing address has a verification timestamp. |
+| Development | Optional Development card. When its link changes, pre-save offers to copy characteristics. | When a Development ID is supplied, both handlers check it exists and is visible to the user. Create copies characteristics when requested; update does so when requested and the Development ID is present. The characteristics mapper validates the result. |
+| Attributes and characteristics | Both groups are configured. Attribute definitions depend on country and type; hidden characteristics are cleared before save. | Both command validators apply the shared Property attribute-value validator to supplied values when the collection is non-empty. The attribute mapper checks allowed attributes and fills applicable ranges; the characteristics mapper checks referenced IDs and their configured country/type group. This is not a guarantee that every configured field is required. |
+| Property management | Shared company, contacts and details controls are used. | Both handlers call the shared mapper's validation: supplied company and contacts must exist, and a non-empty contact list must be unique. This does not by itself require a company or contact. |
+| Current owner | Create command carries the selected current owner; update uses a different command. | Create checks supplied contact, company and address references. If contact or company is present, it creates an Investment/Freeholder ownership using the address country's currency. |
+
+The update-only **Building breakdown** manages floors and their linked
+properties; it is distinct from the Property commercial area-breakdown
+editor. In edit mode, adding a floor first selects a Property not already in
+the current breakdown and requests one without a Building; it creates a floor
+with that property. Additional properties can be added from a residential
+floor's menu, with search limited to that floor's division. Removing the last
+property also removes its floor. Rename uses a schema with minimum 1 and
+maximum 128 characters; floor and property removals require confirmation.
+Selection offers to copy Building characteristics to the added property.
+
+The update mapper rejects duplicate property IDs, checks they exist and checks
+for associations with a different Building. It rejects a submitted floor with
+no properties, repeated existing floor IDs and existing floor IDs outside the
+Building; an empty overall floor collection is not rejected by those checks.
+It reconciles submitted floors and links against existing ones, and can copy
+characteristics to newly linked properties. Client search filters are not a
+substitute for these server checks.
+
+**Reorder verification:** the drag handler moves entries in a shallow-cloned
+`filteredFloors` array, while the update command maps the original
+`buildingFloors` and their existing `order` values. No order update is visible
+in that handler. Verify persistence after drag, save and reload before
+specifying reorder as a working production behavior.
+
+Sources: Angular `property/property-add-edit/`,
+`common/attributes/building/building-breakdown/` and
+`common/models/commands/building/`; server `Building/Commands/`,
+`Building/CommandHandlers/` and
+`Property/CommandHandlers/Relations/BuildingPropertiesMapper.cs`.
+
 ## Estate
 
 ### Routes
@@ -71,6 +116,30 @@ Source: Angular `property-add-edit.config.ts`, template and component;
 - estate identity and address;
 - parent/child property relationships;
 - related activity and ownership information.
+
+### Estate form and linked-property reconciliation
+
+The shared form also dispatches Estate create commands, despite the route
+summary above focusing on edit and view. Residential and commercial Estate
+types select Estate configuration.
+
+| Field or group | Client behavior | Selected server behavior |
+|---|---|---|
+| Type and division | Property type is required; on update the type selector is disabled. | Both handlers check the division enum. The Estate command validator requires an address and validates supplied attribute values but does not itself implement the Property command's type-definition rule. Other mapper and database constraints remain possible. |
+| Address | Shared address controls and conditional external lookup apply. | Create/update validate the main and any alternate address. On update, a verified existing address cannot be changed by a non-Data Administrator, including its alternate address. |
+| Attributes, characteristics and property management | These use the shared form and are not marked required by the Estate-specific configuration. | Estate uses the shared attribute-value validator for non-empty submitted collections and an attribute mapper with type/country allowance checks. It checks characteristic IDs and country/type group membership. The management mapper checks supplied company/contact references and contact uniqueness. |
+| Properties | The editable list is configured for Property assets. Add blocks an Unknown property type; search excludes current selections and properties linked to an Estate, and can open an external create flow. Remove changes the local list. The command sends the remaining property IDs. | The mapper rejects duplicate or missing IDs and properties linked to a different Estate. Null or empty IDs clear existing links; otherwise omitted existing links are removed and new links are added. It validates existing linked properties' types and publishes property-update events for link changes. This does not establish event delivery or transactional guarantees. |
+
+Both Building and Estate update handlers invoke the related-Activity
+attribute/characteristic updater when the submitted sync flag is true. The
+shared client calculates that flag on update only for UK residential,
+non-Development assets with changed attributes or characteristics. Successful
+downstream propagation has not been verified.
+
+Sources: Angular `property/property-add-edit/`,
+`common/attributes/property/properties-list/` and
+`common/models/commands/estate/`; server `Estate/Commands/`,
+`Estate/CommandHandlers/` and `Common/CommandHandlers/Relations/BasePropertyMapper.cs`.
 
 ## Phase
 
