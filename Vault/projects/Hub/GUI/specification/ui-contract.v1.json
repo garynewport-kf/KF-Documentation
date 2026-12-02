@@ -378,7 +378,7 @@
         { "id": "contact-actions", "role": "group", "summary": "Sticky Cancel and Save actions." }
       ],
       "controls": [
-        { "id": "contact-title", "kind": "typeahead", "labelKey": "CONTACT.TITLE", "required": true, "maxLength": 128, "optionsFrom": "contact title lookup" },
+        { "id": "contact-title", "kind": "typeahead", "labelKey": "CONTACT.TITLE", "required": true, "optionsFrom": "contact title lookup" },
         { "id": "contact-first-name", "kind": "text", "labelKey": "CONTACT.FIRSTNAME", "maxLength": 128 },
         { "id": "contact-last-name", "kind": "text", "labelKey": "CONTACT.LASTNAME", "required": true, "maxLength": 128 },
         { "id": "fair-processing-notice", "kind": "enum-select", "labelKey": "CONTACT.PROFILE.FAIR_PROCESSING_NOTICE", "visibleWhen": "Current user is not in Middle East context" },
@@ -431,7 +431,7 @@
         { "id": "dynamic-field-rules", "rule": "Control visibility, requiredness, and active state are configured from user and contact context; do not infer requiredness from visibility.", "source": "contact-add-edit.config.ts and contact-add-edit.schema.ts" },
         { "id": "duplicate-before-save", "rule": "Run strong-match duplicate checking before creating a contact; present matches for resolution before proceeding.", "source": "contact-add-base.component.ts" },
         { "id": "phone-email-validation", "rule": "Reject duplicate phone and email values before strong-match search. Phone duplicate keys use telephone normalization and country dialling codes; email duplicate keys use configured domain synonyms. Middle East context additionally requires at least one non-empty phone or email. Exact field-level syntax validation remains control/runtime-config dependent.", "source": "contact-add-base.component.ts, contact-phones-emails-validation.service.ts, format-telephone.service.ts, and contact-add.component.ts" },
-        { "id": "required-name-fields", "rule": "Title and last name are required; title, first name, and last name are limited to 128 characters.", "source": "contact-add-edit.config.ts and contact-add-edit.schema.ts" },
+        { "id": "required-name-fields", "rule": "Client config requires title and last name; first and last name schemas set a 128-character maximum. Title lookup options use a 128-character query limit, but the shared typeahead does not impose it as an input validator. The create command validates title length 1–128 only for non-prospects and last name length 1–128.", "source": "contact-add-edit.config.ts, contact-add-edit.schema.ts, contact-add-base.component.ts, typeahead-edit-control.component.ts and CreateContactCommandValidator.cs" },
         { "id": "create-role-and-department-config", "rule": "Create passes false for both warning-flag role arguments, hiding CDD and FCTP flags; lock-to-negotiators visibility and refreshed model value follow the current user's department setting. Parent rendering and child-control behavior also apply.", "source": "contact-add.component.ts and contact-add-edit.config.ts" },
         { "id": "contextual-consent", "rule": "Consent fields and fair-processing behavior depend on consent mode and current-user country context.", "source": "contact-add.component.ts" }
       ],

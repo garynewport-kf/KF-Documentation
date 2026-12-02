@@ -298,6 +298,64 @@ Sources: `instruction/instruction-edit/instruction-edit.config.ts`;
 `marketing-list/marketing-list-edit/marketing-list-edit.config.ts` and
 `.component.ts`; `preferences/preferences.component.ts`.
 
+### Selected client/server validation reconciliation
+
+The API registers MediatR handler decorators that invoke registered Fluent
+validators before the handler; handlers also invoke business validators and
+mappers. The API exception filter maps Fluent and business validation
+exceptions to HTTP 400, and entity-not-found exceptions to HTTP 404. These
+are source observations, not live API verification; a save can fail elsewhere
+and a client-side restriction is not a substitute for server enforcement.
+
+| Form/field | Client versus server evidence |
+|---|---|
+| Contact title and last name | Client full-create config requires both. Its title lookup has a 128-character query limit, but the typeahead uses it to filter suggestion requests rather than as an input-length validator. Create command requires title, length 1–128, only when `IsProspect` is false; it requires last name, length 1–128. Update requires both, length 1–128. Server handlers additionally reject certain changed joint titles for UK users. |
+| Contact salutations | Client config requires formal, semiformal and envelope, and initializes a default selection. Both command validators require `DefaultSalutationId` not null and apply length 1–128 to formal, semiformal and envelope, but do not add `NotEmpty` for those three. Length validation alone is not evidence that null is rejected. Create handler checks that a supplied default ID is a Salutation enum item; trace remaining edit and control behavior separately. |
+| Contact alternate names | Client alternate-name editor config requires title and last name. Both server commands require them when any alternate first name, last name or title is non-empty; each alternative field has a maximum length of 128. |
+| Contact phone/email | Full form requires at least one populated phone or email for a Middle East user; quick-create's check counts business/mobile phones and email, not home phones. Both command validators require non-null phone and email collections and validate each supplied item; create additionally requires empty item IDs. The handler's duplicate validator does not itself require either collection to be non-empty. Other validators may impose additional requirements. |
+| Contact fair-processing notice | Create handler checks the ID against four allowed notice values. For Email to Contact it requires a non-empty **primary** email, irrespective of the Middle East client context; the client quick-create condition alone is therefore not the complete server rule. Update flow must be traced separately. |
+| Contact management review date | The UI requires it except for Inactive or current activities/requirements. On create/update the server's date validator skips the review-date check if both date and type are unchanged; otherwise an Inactive relationship must have no review date, a missing date is rejected unless there are current activities/requirements, and a supplied date must not be in the past. Create handler additionally requires a management relationship. |
+| Contact domicile | Both handlers call the server domicile validator. A UK domicile requires a region; a region is rejected for a country that is neither UK nor in the configured Middle East country list. Country/entity and region/enum existence are separately checked when applicable. Client visibility and allowed choices remain to be reconciled. |
+| Contact warning flags | Create handler sets CDD and FCTP warning flags false; on update the handler rejects a change unless the user is System Administrator or CDD Team Member, matching the role checks in edit config. |
+| Company name and category | Client requires both. Both command validators require name, length 1–128, and a non-empty valid category; handlers also reject a duplicate name. The effective database comparison depends on its collation. |
+| Company type and client-care status | On create, a non-administrator cannot supply a company type, and only System Administrator or BDU Team Member may supply a non-null client-care status. On update, changes to those fields require the same respective roles, consistent with the client config. Supplied enum IDs are also checked. |
+| Company name, validity and flags on edit | Handler enforces System Administrator or Company Data Administrator for name and validity changes, System Administrator or CDD Team Member for warning-flag changes, and separately rejects changing a valid company to invalid. The UI also applies field/section gates; permissions here do not imply a control is rendered. |
+| Company address and lookups | Create command validates a supplied company-address command's address ID. Supplied type, client-care status, tenant type, investor type, category, relationship manager and head-office country are checked against the relevant enum or entity; not all are mandatory. Other mapper and holding-company rules still apply. |
+| Property type and address | Client property type config is required. Create/update property command base validators require a property type and address, validate the address form and country identifiers, and check a property-type definition for the chosen type, division and address country. Attribute, characteristic and floor validation is conditional on submitted values; further handler and nested-field rules remain open. |
+| Pitch | Field-by-field create/edit client configuration, result-dependent clearing and selected server checks are recorded in [Pitch form field and server reconciliation](./pages/instruction-pitch-referral.md#pitch-form-field-and-server-reconciliation). |
+| Tenancy commercial agreed rent | The edit handler's client flags match the server update configuration predicates for non-third-party annual and per-area rent. For commercial create, the server configuration adds an exception when created from a lease-advisory activity. Configured annual and per-area values are also constrained to greater than zero; per-area minimum must not exceed maximum and both use unit validation. These rules apply when the relevant server control fields are selected for validation, not unconditionally to every tenancy. |
+| Tenancy commercial agreement type | Server create/update config supplies SubLease as the metadata default when a head lease ID is present, otherwise Lease. A head lease restricts allowed values to SubLease and Assignment; without one, the configured list also includes Lease, Managed Lease, Licence Agreement and PreLet. Model application of the metadata default remains to be verified. |
+| Marketing List header | Client config marks name, send type, salutation, type, department and owner required. Both server command validators require these; name has maximum 256, enum IDs must exist and owner/department IDs must reference existing entities. The update handler also checks editor IDs and lock permissions. |
+| Marketing List lock | Client uses its permission helper and initial lock state. On update the server allows editing a locked list only for the existing owner, existing editor or System Administrator; newly locking an unlocked list requires the submitted owner, submitted editor or System Administrator. Create and other list operations have different paths. |
+
+Tenancy create/update handlers call the server `AttributeValidator` with the
+page and tenancy type. That validator skips inner fields marked UI-hidden,
+read-only or API-hidden; its configured rules are therefore conditional on the
+resolved field state. Angular reloads tenancy configuration from metadata after
+annual-rent changes, so event-handler flags alone are not the complete
+runtime contract.
+
+Sources: `KnightFrank.Antares.Api/App_Start/AutofacConfiguration.cs` and
+`Core/ValidationExceptionFilterAttribute.cs`;
+`KnightFrank.Antares.Domain/Common/Validator/ValidatorHandlerDecorator*.cs`;
+`Contact/Commands/CreateContactCommandValidator.cs`,
+`UpdateContactCommandValidator.cs`, phone/email command validators,
+`Contact/CommandHandlers/CreateContactCommandHandler.cs` and
+`UpdateContactCommandHandler.cs`, and the corresponding `Contact/Helpers/`
+validators; `Company/Commands/CreateCompanyCommandValidator.cs`,
+`UpdateCompanyCommandValidator.cs`, `CompanyAddressCommandValidator.cs`,
+`Company/CustomValidators/CompanyCreateValidator.cs` and
+`CompanyCommandCustomValidator.cs`, and company create/update handlers;
+`Property/Commands/PropertyCommandBaseValidator.cs`;
+`Common/Commands/CreateOrUpdateAddressValidator.cs`;
+`AttributeConfiguration/EntityConfigurations/TenancyControlsConfiguration.cs`,
+`AttributeConfiguration/Common/AttributeValidator.cs` and tenancy create/update
+handlers; Angular `tenancy/tenancy-edit/tenancy-edit.component.ts`;
+`MarketingLists/CustomValidators/MarketingListCommandValidatorBase.cs`,
+`MarketingLists/CommandHandlers/UpdateMarketingListCommandHandler.cs` and
+`Validators/MarketingListLockValidator.cs`. Domain paths are relative to
+`src/KnightFrank.Antares.Domain/`; API paths are relative to `src/`.
+
 ## Validation catalogue
 
 - Text controls enforce schema maximum lengths and preserve character counts.
