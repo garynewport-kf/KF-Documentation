@@ -142,6 +142,36 @@ Sources: Angular `dashboard/dashboard-task-list-view/`,
 The checked-in task-list specs include selected preview and date-dispatch
 cases; they were not run for this documentation trace.
 
+### Calendar widget: selected display and interaction trace
+
+This is client-source evidence, not a live calendar test. The widget and
+appointment preview are not rendered while the dashboard is in widget edit
+mode. In normal mode the calendar uses a localized one-day time grid, previous,
+Today and next controls, a current-time indicator and a 600-pixel height.
+Weekends are enabled; the all-day slot, drag editing and selection are disabled.
+
+| State or action | Source-derived behavior |
+|---|---|
+| Date and loading | A displayed-date change schedules a request from the emitted start time to one day later. The widget maps returned appointments and filters out Outlook entries marked Free; its own busy indicator resets in `finalize`, including on error. Dashboard widget reload triggers Today and another date change. Exact time-zone, daylight-saving and error presentation need verification. |
+| Appointment size | The display model categorizes durations of 1–14 minutes as Small, 15–29 as Medium, 30–45 as Large and 46 or more as ExtraLarge. Zero or negative duration has no matching size. Small has no detailed content; longer variants progressively show title, type and, for ExtraLarge, attendees or Outlook location according to the template conditions. |
+| Event appearance | Tentative and No Data use a striped margin; Working Elsewhere uses a dotted margin; Out of Office uses a separate style without the event border. Other types use the default busy styling. |
+| Preview and edit | Clicking an Outlook event does not open the Hub appointment preview. Other event clicks open it through panel history. For Medium, Large and ExtraLarge non-Outlook appointments, the edit button is conditional on `canUpdate`; it loads edit data and opens a modal. A truthy modal result emits a date refresh. Small events do not render that edit button in this template. |
+| Private display | Tooltips use the localized Private label when `isPrivate` is true. Medium and Large event templates suppress the title for private entries and show Private for private Outlook entries. In the ExtraLarge non-Outlook branch the template renders the title and attendees without checking `isPrivate`. Whether private non-Outlook entries can reach that branch and the rendered result need safe verification; do not assume the tooltip rule also protects event content. |
+
+Two refresh cases need isolated verification. The day component replaces
+calendar events when a changed appointments input is **nonempty**, but that
+input-change branch does not clear events when the replacement list is empty.
+The date-change callback has a separate clearing path, so the resulting UI
+depends on the sequence. Also, the widget starts each date request separately
+without an observable cancellation or ordering guard in the traced code;
+overlapping responses and busy-state timing need testing.
+
+The day-calendar template is suppressed when `navigator.webdriver` is true;
+automated-browser evidence must account for that condition. Sources: Angular
+`dashboard/widgets/calendar/` and `dashboard/components/day-calendar/`.
+The checked-in widget spec checks a one-day request range; it was not run for
+this trace.
+
 ## Product review decisions
 
 On 2026-12-02, the user confirmed they can approve these decisions for the
