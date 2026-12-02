@@ -86,6 +86,33 @@ The tenancy view supports related parties, property/activity context,
 progression, renewal, termination, compliance, appointments, paperwork,
 attachments, emails, and integration operations.
 
+### Renewal lease-term reconciliation
+
+This selected source trace covers renewal dates and terms, not the complete
+renewal workflow. No renewal was changed or tested live.
+
+| Field or behavior | Source observation |
+|---|---|
+| Period default | When configuration and renewal changes are processed with a period-type configuration, a missing renewal period type is set to Weeks. `hasTerms` is set from whether the renewal end date is non-null; it is not a complete validation of both dates. |
+| Dates and term | The edit form passes commencement plus one day as the expiry control's `greaterThan` input. Changing either date or the period recalculates the displayed term using shared week/month helpers. Those helpers adjust expiry by one day, return null for missing dates or a negative calculated interval, and otherwise return at least one; exact control boundaries and time-zone behavior remain unverified. |
+| Entering a term | The number control allows zero, but `onTermChange` returns without updating the term or expiry for a falsy value or missing commencement. For months, it adds the entered months to commencement and subtracts one day. |
+| Weeks discrepancy | For weeks, the source calls `.add(this.term ?? 0 * 7, 'days')`. Multiplication takes precedence over nullish coalescing, so a non-null term of 6 adds **6 days**, not 42. A local JavaScript expression check confirmed the precedence; the Angular control, rendered expiry and persistence were not exercised. This differs from the shared tenancy lease-date control described above. |
+| Related controls | Breaks and reviews receive commencement and expiry and are read-only when `shouldHideEdit()` is true or `hasTerms` is false. Options to renew use the same gate in view mode; their edit-mode binding omits `!hasTerms`, although `shouldHideEdit()` is itself true in edit mode. These are client bindings, not server guarantees. |
+
+The edit form invokes renewal-details save only after its form validation
+helper succeeds. The save path also carries other renewal fields and was not
+called. Its finalizer closes the spinner, publishes a renewal-updated event
+and recomputes `hasTerms`, including after an error; a refresh event is not
+proof that the save succeeded. The traced details handler maps the command
+and saves it; this observation does not establish a general server-side
+date-validation contract or persistence outcomes.
+
+Sources: Angular `tenancy/tenancy-renewals/tenancy-renewal-terms/` component
+and template, `tenancy-renewals.config.ts`, and
+`common/helpers/lease-date-helper.ts`; server
+`Renewal/CommandHandler/UpdateTenancyRenewalDetailsCommandHandler.cs` and
+`Renewal/Commands/UpdateTenancyRenewalDetailsCommand.cs`.
+
 ### Termination panel and save reconciliation
 
 This is a selected source trace, not a live termination or a complete
