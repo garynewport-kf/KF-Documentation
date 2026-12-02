@@ -68,7 +68,7 @@ allow-list; role and service-line rules determine availability.
 | Currency | Shared toggle | Values are supplied by the currency control/runtime context; the live local view showed GBP. |
 | Market and sector | Select controls plus reset command | Visible for Capital Markets and Commercial Agency dashboard contexts; options/defaults come from market-and-sector data. |
 | Commercial Agency service line | Select control | CommercialAgencyUser role and CommercialAgency service line only; options are localized enum values. |
-| Widget layout | Rows/columns, ordering, widget options | Loaded per user. Save persists; Cancel discards. An incompatible stored layout is replaced with a compatible default. |
+| Widget layout | Rows/columns, ordering, widget options | Loaded per user. Save submits the configuration; Cancel restores the edit-start snapshot. An incompatible stored layout is replaced with a compatible default. |
 | Widget eligibility | Role/service-line/department rules | A widget is available only when its required role, allowed service line, and optional department permit it. Fire Safety verification users use a dedicated widget branch. |
 | Client callback widget | Conditional widget | Hidden unless the user belongs to Client Services. |
 | Calendar | Day view with previous, today, and next commands | Its event data and loading state are independent of other widgets. |
@@ -79,6 +79,27 @@ Commercial dashboard status requires both a role and a matching service line:
 `CommercialAgency`. The market/sector header is shown for either context; the
 service-line selector is specific to Commercial Agency. Non-commercial KPI,
 task-list, and widget behavior is not inferred from that commercial rule.
+
+### Widget layout editor
+
+This selected source trace describes editing the widget dashboard, not the
+separate task-list category editor. No live layout was changed for this trace.
+
+| Action | Source-derived behavior |
+|---|---|
+| Enter and cancel | Entering edit mode deep-clones the current edit model, closes side panels and publishes the edit-mode change. Cancel restores that clone, rebuilds grid options and leaves edit mode. |
+| Arrange and remove | Each configured column has a single-column grid that accepts widgets, uses a move handle and disables resize. Remove deletes widgets of the selected type from that column, removes the grid item and reconciles placements. |
+| Add widget | Before opening the chooser, the current grid placements are copied into the edit model. The chooser displays eligible widgets and marks already-added types; selecting an available type initializes its default options, inserts it at the start of the first row's first column, and closes the chooser. |
+| Options | For widgets that allow options, the add-options dialog starts with a copy of the current list. It marks existing options selected and lets the user add unselected options; Apply returns the list, while Cancel closes without returning it. Removing an option from the edit list changes that list; removing the last option triggers removal of the widget from the configuration. |
+| Reset and layout | Reset replaces the edit model's configuration with the applicable default and rebuilds grids. In the applicable commercial dashboard variant, the separate layout dialog offers two-column, three-column and mixed structures. Its Save publishes the selected structure, causing the dashboard to replace its configuration with the corresponding default model; preserving the prior widget arrangement is not established by this path. |
+| Save | The client reconstructs each column's widgets from the grids and submits the configuration. On a successful response it reloads widgets and rebuilds grid options. The button invokes `toggleEditMode` immediately after starting Save, rather than waiting for its response. The traced subscription has no local error callback; verify failure feedback, the displayed unsaved state and recovery without assuming persistence. |
+
+These are client observations, not proof of server persistence or an
+exhaustive widget-options contract. Sources: Angular
+`dashboard/view/dashboard-view.component.ts` and `.html`,
+`dashboard/components/add-widget-modal/`, `edit-dashboard-layout-modal/`,
+`widget-add-options-modal/`, `widget-add-options/`, `widget-edit-list/`,
+`dashboard/templates/widget-template/` and `dashboard/helpers/dashboard.helper.ts`.
 
 ### Task-list filters and category editor
 
