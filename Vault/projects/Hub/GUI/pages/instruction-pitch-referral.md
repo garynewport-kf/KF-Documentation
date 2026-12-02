@@ -219,8 +219,9 @@ Cancel/Save controls.
 The allowed-actions query uses the server permissions matrix for the referral
 status, ConneXion type and current-user conditions. On submission the server
 checks the version and recomputes allowed actions before dispatch, with a
-separate auto-accept exception. The table records selected source paths, not
-the full permissions matrix or live behavior.
+separate auto-accept exception. The following table records selected action
+fields; the [source matrix](#referral-source-permissions-matrix) below records
+the configured action and section entries, not live behavior.
 
 | Action and controls | Client and server evidence |
 |---|---|
@@ -233,7 +234,7 @@ the full permissions matrix or live behavior.
 
 After a permitted transition the traced handler saves the referral, then
 publishes events and sends notifications/emails. Atomicity, delivery, retries
-and all role/status combinations remain unverified. In particular, card
+and live role/status combinations remain unverified. In particular, card
 visibility or a required UI field is not by itself proof of a server rule.
 No referral action was executed.
 
@@ -243,6 +244,88 @@ Sources: Angular `referral/referral-action-panel/`, its `cards/` and
 `Referral/Permissions/ReferralActionService.cs`, `PermissionsMatrix.cs`,
 `ReferralActionHandler.cs`, `Referral/Commands/ReferralActionCommandValidator.cs`
 and `Referral/CommandHandlers/ReferralActionCommandHandler.cs`.
+
+### Referral source permissions matrix
+
+The tables transcribe `PermissionsMatrix.cs`; they are not a live authorization
+test or approval of the policy. Conditions can overlap. The implementation
+unions allowed actions and grants a section when **any** matching condition
+grants it; a blank cell for one condition does not deny another condition's
+grant. The service builds these conditions as follows:
+
+- **R**: current user is the referrer or administers the referrer's department.
+- **T**: current user is the recipient, manager, or administers the recipient's
+  department. A manager is not the same as a department administrator.
+- **SA**: System Administrator role; **AC**: Accounts role.
+- **N**: negotiator associated with the referral's contact.
+- **SYS**: the configured system account.
+
+Department administrators are matched against their administered department
+IDs and the respective person's department; if the person's department is not
+loaded, the service looks it up. `CsConneXion` is also added as a condition,
+but has no entries in either matrix. If no matrix entry matches, it contributes
+no permissions. The details-page allowed-action lookup deliberately passes an
+empty contact-negotiator list; all explicit N action entries are empty anyway.
+
+#### Actions by status and ConneXion type
+
+Each cell lists action enum names; `-` means no actions from that condition.
+`SA / AC` is shared only where the two entries are identical.
+
+| Status | Type | R | T | SA | AC | SYS |
+|---|---|---|---|---|---|---|
+| New | CSConnexion | Forward, Invalid | Accept, Forward | Accept, Forward, Invalid | Accept, Forward, Invalid | Invalid |
+| New | Connexion | Forward, Invalid | Accept, Regret, Forward | Accept, Regret, Forward, Invalid | Accept, Regret, Forward, Invalid | Invalid |
+| Accepted | CSConnexion | Forward, Invalid | Forward, Invalid, Finish | Forward, Invalid, Finish | Forward, Invalid, Finish | - |
+| Accepted | Connexion | Forward, Instruct, Invalid | Forward, Instruct, Invalid | Forward, Instruct, Invalid | Forward, Instruct, Invalid | - |
+| Regretted | Connexion | Forward, Invalid | Forward | Forward, Invalid | Forward, Invalid | - |
+| Instructed | Connexion | - | ClientPaidInFull, Forward, Invalid | ClientPaidInFull, Forward, Invalid | ClientPaidInFull, Forward, Invalid | - |
+| ClientPaidInFull | Connexion | - | Instruct, Forward | Instruct, Forward | Instruct, Forward, Completed | - |
+| Invalid | CSConnexion | Forward | Accept, Forward | Accept, Forward | Accept, Forward | - |
+| Invalid | Connexion | Forward | Accept, Instruct, Forward | Accept, Instruct, Forward | Accept, Instruct, Forward | - |
+| Completed | Connexion | - | - | Instruct, ClientPaidInFull | Instruct, ClientPaidInFull | - |
+| Finished | CSConnexion | - | - | - | - | - |
+
+N has no actions in any explicit entry. Other status/type combinations have no
+action entries in this matrix. `GetAllowedActions` returns the distinct union
+for matching conditions on the Details page. The dispatch path also permits
+Accept outside this matrix when the referral's service line or recipient is
+configured for auto-accept; the allowed-actions query does not add that
+exception to its returned list. Other command validation and version checks
+still apply.
+
+#### Section visibility and editability
+
+Cells are `view / edit`; `-` means no sections. **G** = General, **P** =
+Prospect, **R** = Registration, **A** = Award, **V** = Review. In this table,
+the R condition column is the referrer condition defined above; R *inside a
+cell* means the Registration section. SA and AC have identical section
+entries. These entries do not vary by ConneXion type.
+
+| Status | R condition | T condition | SA / AC | N |
+|---|---|---|---|---|
+| New | G / G | G / - | G / G | G / - |
+| Accepted | G,R,V / G | G,P,R,V / G,P,V | G,R,V / G | G,R,V / - |
+| Regretted | G / G | - / - | G / G | G / - |
+| Instructed | G,P,R / R | G,P,R / G,P,R | G,P,R,A / G,P,R,A | G,R / - |
+| ClientPaidInFull | G,P,R,A / - | G,P,R / G,P,R | G,P,R,A / G,P,R,A | G,R / - |
+| Invalid | G,P / G | G,P / G,P | G,P / G,P | G / - |
+| Completed | G,P,R,A / - | G,P,R / - | G,P,R,A / G,P,R,A | G,R / - |
+| Finished | G,P,R,A / - | G,P,R / - | G,P,R,A / G,P,R,A | G,R / - |
+
+SYS has an explicit New section entry with no grants and no section entries
+for the other listed statuses. `CanEdit` is true if any matching condition has
+an editable section; the service's overall edit check is restricted to the
+Details page, and the update handler uses that check. Metadata also calls
+section visibility/editability checks. Individual controls and other endpoints
+can impose further restrictions.
+
+Sources: `Referral/Permissions/PermissionsMatrix.cs`,
+`ReferralActionService.cs`, `Referral/Helpers/ReferralHelper.cs`,
+`Referral/QueriesHandler/ReferralAllowedActionsQueryHandler.cs`,
+`Referral/CommandHandlers/ReferralActionCommandHandler.cs` and
+`UpdateReferralCommandHandler.cs`, and
+`AttributeConfiguration/EntityConfigurations/ReferralControlsConfiguration.cs`.
 
 ### Referral product review decisions
 
