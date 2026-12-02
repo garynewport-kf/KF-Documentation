@@ -57,6 +57,44 @@ Sections include:
 Add/edit uses sticky Cancel and Save actions and confirmation/validation
 behavior for instruction transitions.
 
+### Selected Instruction form and server reconciliation
+
+These are source observations for selected add/edit controls, not a complete
+permission or product contract. Angular merges locally defined control config
+with server metadata. The create and update handlers call the attribute
+validator, which skips fields resolved as UI-hidden, API-hidden or read-only;
+the handlers also call independent business validators and mappers.
+
+| Field or context | Client configuration and server checks |
+|---|---|
+| Title, type, status and category | The title schema has maximum 40; create/update metadata requires title, length 1–40, and validates required type, status and category. Update metadata marks type read-only when activities exist; this metadata alone does not establish server enforcement against a changed type. |
+| Department, service line and negotiator | Metadata requires all three. Update metadata makes department and service line read-only unless the current user is System Administrator, the submitted registration reference is empty, or the submitted service line is empty. The common validator checks that the service line belongs to the department. Its negotiator check compares primary and additional departments; its current-department exception is inside the additional-departments `All` predicate, so an empty additional-department list does not trigger that exception. The SAP path additionally checks an eight-digit negotiator employee number. |
+| Source, country and primary asset | Create metadata requires source. Update requires it unless status is Aborted and the stored instruction had no source. Country is required for Other instructions; primary asset is required for Property instructions; the respective metadata marks each API-hidden for other types. Asset selection also passes through a relationship mapper. |
+| Visibility and valuation | Create metadata requires visibility and supplies Standard as its default; update requires visibility. Create valuation metadata is API-hidden if the user has no valuation role. On update it is also hidden when an existing valuation role differs from the current user's role. A separate valuation mapper is invoked when `IsValuation` is supplied; metadata visibility alone is not proof of authorization. |
+| Entry from Activity, Requirement or Referral | Activity-linked create locally makes department, negotiator, type, status, client, billing and credit-control party inactive. Requirement-linked create does the same except type remains active. Referral-linked create makes negotiator and referrals inactive. Effective metadata and server validation still apply. |
+| Clients and primary client | Local config marks the client list required. Both handlers invoke the common validator, which requires at least one client and at least one primary client. For each supplied client, the contact validator requires contact and address IDs; where the contact and address are found, it validates the contact's first and last names and address. The traced validator alone does not prove that missing lookup records are rejected. |
+| Billing type and invoice address | Local config marks billing type required and offers Client, Another Contact and Someone Else; company selection additionally offers Select Invoice Address and Create Invoice Address. Edit also offers Current Invoice Address when initially selected. The invoice-address field is required when the company-invoice option is selected. The local billing-contact control is required but inactive when billing is the same as client. A supplied billing contact with a contact ID is checked for contact/address IDs and, where found, a last name and valid address. |
+| Custom addressee | Metadata exposes addressee fields for user-defined, selected company invoice or new company invoice addresses; update also includes updating an existing invoice. Configured maximum lengths are first name 35, last name 40, company 100, title 30, and email/each phone 128. Separately, the common validator requires company or last name for a user-defined address, new invoice or update-existing invoice; a user-defined address with a company also requires at least one phone. |
+| Credit control | Local config requires a party and makes the contact control inactive; the contact is hidden when Someone Else is selected. Metadata requires someone-else name and phone in that mode. With a selected contact ID and no `ContactPhone` records for that contact, metadata instead requires phone type and number. These metadata checks are subject to field state. |
+| Public sector and framework | Local config declares public-sector No and framework Don't Know defaults. The form renders framework type when public-sector is Yes, and framework name when framework type is Yes, subject to control configuration. Model default application and independent server rules require further tracing. |
+| Registration system and reference | Metadata requires system; reference is read-only for SAP, otherwise required, with maximum 128. The common validator rejects a supplied nonblank SAP reference on create; on update it rejects changing the reference while both old and submitted systems are SAP, and rejects changing a system originally set to SAP. |
+| Due diligence and responsible team | Metadata requires due-diligence level; it is read-only for ME Finance or a transactional non-commercial department, and supplies a CDD default for qualifying transactional, non-ME Finance cases. The reason is rendered for Not Required or Sanctions Only; create metadata requires it for a qualifying commercial transactional case when level is not CDD, while update metadata has no corresponding required rule. Both handlers independently require Central CDD when any client has a company ID. Local add config hides the team for no level/Not Required and marks it required otherwise; edit has additional activity conditions. |
+| CDD status and next action | Update metadata shows CDD status only for SAP and when the service line is transactional or due diligence is not Not Required. When visible, status is required for System Administrator, CDD Team Member or CDD Flagged Contact Manager and read-only for others; next action is read-only without those roles and its allowed values depend on CDD status. The local edit config further filters status choices based on the initial status and next action. These metadata gates alone do not prove all server authorization paths. |
+| Aggregated invoice client names | Create/update metadata exposes title, first name and last name only for multiple residential client contacts with SAP; last name is required in that case. Maximum lengths are 30, 35 and 40 respectively. The UI also gates the section, so effective rendering depends on both layers. |
+
+Both handlers invoke additional party, asset, referral and security mappers.
+Registration workflow, live role enforcement, linked-create prefilling,
+individual party controls and remaining fields still require reconciliation.
+No Instruction save or role test was performed.
+
+Sources: Angular `instruction/instruction-add/`, `instruction/instruction-edit/`
+and `instruction/common/instruction-add-edit.schema.ts`; server
+`AttributeConfiguration/EntityConfigurations/InstructionControlsConfiguration.cs`,
+`Instruction/CommandHandlers/CreateInstructionCommandHandler.cs`,
+`UpdateInstructionCommandHandler.cs`, `InstructionCommonValidator.cs`,
+`InstructionContactBaseValidator.cs`, `InstructionClientContactValidator.cs`
+and `InstructionBillingContactValidator.cs`.
+
 ### Instruction product review decisions
 
 On 2026-12-02, the user approved retaining the documented high-level flow:
@@ -175,6 +213,36 @@ Sections include:
 Action cards are implemented for accept, forward, instruct, finish, regret,
 invalid, and client-paid-in-full outcomes. Each card uses focused fields and
 Cancel/Save controls.
+
+### Selected referral action reconciliation
+
+The allowed-actions query uses the server permissions matrix for the referral
+status, ConneXion type and current-user conditions. On submission the server
+checks the version and recomputes allowed actions before dispatch, with a
+separate auto-accept exception. The table records selected source paths, not
+the full permissions matrix or live behavior.
+
+| Action and controls | Client and server evidence |
+|---|---|
+| Accept | The client requires a next-review date and supplies today and a calculated maximum to the date control; comment is optional in card config. The action handler sets status Accepted and copies the date and comment. The shared action command validator requires referral/action IDs and limits comment to 4,000; it does not itself require the date. Other enforcement remains to be verified. |
+| Regret and Invalid | Both cards mark comment required. The shared action validator applies a length limit but does not itself require a comment. The action handler sets Regretted or Invalid, clears next-review date and clears agreed fee split; Regret also clears spoken-to-recipient. |
+| Forward | Country is required. Recipient, manager, department, service line, spoken-to-recipient and off-system controls vary by country, rule state and Referral Manager role. Off-system name is required when selected. The server requires country and a recipient or manager, rejects both together and rejects a recipient with off-system mode; off-system mode also requires a name. For a non-Referral Manager, a supplied recipient must be a Fee Earner in the selected department or, without a department, country. |
+| Instruct | The panel loads the current user's allowed registration systems. It requires a system when the returned list is non-empty; Working Life uses an instruction selector, Other uses reference text, and other systems permit an entity or text mode. The server separately checks allowed systems: Working Life requires an instruction and forbids a reference; Other forbids an instruction; for other systems, when allowed systems exist, exactly one instruction or reference is required. Linking and fee-split rules have additional mapper checks. |
+| Client paid in full | The card requires invoice number when the referrer belongs to Knight Frank LLP and expects a personal reward. The handler also validates a nonblank invoice against the configured regex for that condition, including an Instruct action marked client-paid-in-full, and calculates estimated reward in GBP. It then dispatches the action. |
+| Completed and Finish | The action named Completed uses the finish card: award amount and currency plus KF fee currency are required, while KF fee amount is optional. The server independently checks these three required values and sets Completed. The separate Finish action uses a different card and sets Finished; do not treat them as the same transition. |
+
+After a permitted transition the traced handler saves the referral, then
+publishes events and sends notifications/emails. Atomicity, delivery, retries
+and all role/status combinations remain unverified. In particular, card
+visibility or a required UI field is not by itself proof of a server rule.
+No referral action was executed.
+
+Sources: Angular `referral/referral-action-panel/`, its `cards/` and
+`referral/referral-view/action-connexion-finish/`; server
+`Referral/QueriesHandler/ReferralAllowedActionsQueryHandler.cs`,
+`Referral/Permissions/ReferralActionService.cs`, `PermissionsMatrix.cs`,
+`ReferralActionHandler.cs`, `Referral/Commands/ReferralActionCommandValidator.cs`
+and `Referral/CommandHandlers/ReferralActionCommandHandler.cs`.
 
 ### Referral product review decisions
 
