@@ -34,6 +34,9 @@
     { "id": "tenancy-reports", "path": "/prototype/tenancy/reports", "access": "prototype-only", "contractRef": "../pages/tenancy.md#routes-and-entry-points", "coverage": "prototype-only; production menu uses /report?groupCode=Tenancy" },
     { "id": "phase", "path": "/phase", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "pitch", "path": "/pitch", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
+    { "id": "pitch-search", "path": "/pitch/search", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#pitch", "coverage": "source-derived" },
+    { "id": "pitch-form", "path": "/pitch/add", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#pitch", "coverage": "source-derived; edit uses /pitch/edit/:pitchId" },
+    { "id": "pitch-view", "path": "/pitch/:pitchId", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md#pitch", "coverage": "source-derived" },
     { "id": "instruction", "path": "/instruction", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
     { "id": "offer", "path": "/offer", "access": "authenticated", "contractRef": "../pages/offer.md", "coverage": "source-derived" },
     { "id": "requirement", "path": "/requirement", "access": "authenticated", "contractRef": "../pages/requirement.md", "coverage": "source-derived" },
@@ -121,6 +124,15 @@
       "items": [
         { "id": "connexion-search", "label": "Search", "pageId": "connexion-search" },
         { "id": "connexion-create", "label": "Create", "pageId": "connexion-form" }
+      ]
+    },
+    {
+      "id": "pitches",
+      "kind": "group",
+      "label": "Pitches",
+      "items": [
+        { "id": "pitch-search", "label": "Search", "pageId": "pitch-search" },
+        { "id": "pitch-create", "label": "Create", "pageId": "pitch-form" }
       ]
     }
   ],
@@ -1448,6 +1460,83 @@
       "actions": [{ "id": "edit-connexion", "trigger": "Edit local synthetic data." }],
       "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
       "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/referral/referral-view" }, { "kind": "prototype", "source": "Action cards and transitions are not simulated." }]
+    },
+    {
+      "id": "pitch-search", "route": "/pitch/search", "contractRef": "../pages/instruction-pitch-referral.md#pitch",
+      "regions": [{ "id": "pitch-search", "role": "search", "summary": "Search synthetic pitches by title, company, service line or result." }],
+      "controls": [{ "id": "pitch-search-query", "kind": "search", "label": "Pitch, company, service line or reference" }],
+      "actions": [{ "id": "search-pitches", "operationId": "SearchPitches", "trigger": "Search local synthetic records." }],
+      "operations": [{ "operationId": "SearchPitches", "method": "POST", "path": "/pitches/search" }],
+      "states": [{ "id": "idle", "meaning": "Awaiting search." }, { "id": "data", "meaning": "Local matches." }, { "id": "empty", "meaning": "No local matches." }, { "id": "error", "meaning": "Local search failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": { "searchText": { "type": "string" }, "result": { "type": "string" } },
+          "required": ["searchText", "result"]
+        },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [
+            { "id": "pitch-search-query", "property": "searchText", "label": "Pitch, company, service line or reference", "widget": "search" },
+            { "id": "pitch-search-result", "property": "result", "label": "Illustrative result", "widget": "select", "optionsSource": "searchResults" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search pitches", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create pitch", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/pitch/pitch-search" }, { "kind": "prototype", "source": "Reduced search uses local synthetic data." }]
+    },
+    {
+      "id": "pitch-form", "route": "/pitch/add", "contractRef": "../pages/instruction-pitch-referral.md#pitch",
+      "regions": [{ "id": "pitch-form", "role": "form", "summary": "Representative pitch, company, service line, dates and result." }],
+      "controls": [{ "id": "pitch-title", "kind": "text", "label": "Project title" }],
+      "actions": [{ "id": "save-pitch", "trigger": "Save local synthetic data only." }],
+      "operations": [{ "operationId": "CreatePitch", "method": "POST", "path": "/pitches" }, { "operationId": "UpdatePitch", "method": "PUT", "path": "/pitches" }],
+      "states": [{ "id": "editing", "meaning": "Enter illustrative fields." }, { "id": "saving", "meaning": "Local write pending." }, { "id": "saved", "meaning": "Local record saved." }, { "id": "error", "meaning": "Local write failed." }],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object",
+          "properties": {
+            "projectTitle": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "\\S" },
+            "company": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "serviceLine": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "briefDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "deadlineDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+            "result": { "type": "string", "enum": ["NotYetKnown", "Pending", "Unsuccessful", "Successful", "Withdrawn"] },
+            "overview": { "type": "string", "maxLength": 1000 }
+          },
+          "required": ["projectTitle", "company", "serviceLine", "briefDate", "deadlineDate", "result"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Representative pitch details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "Synthetic text fixtures and local validation only. Production lookups, conditional fields, CDD and Save and Create Instruction are not implemented.",
+          "fields": [
+            { "id": "pitch-title", "property": "projectTitle", "label": "Project title", "widget": "text" },
+            { "id": "pitch-company", "property": "company", "label": "Company (synthetic text)", "widget": "text" },
+            { "id": "pitch-service-line", "property": "serviceLine", "label": "Service line (synthetic text)", "widget": "text" },
+            { "id": "pitch-brief-date", "property": "briefDate", "label": "Brief received date (YYYY-MM-DD)", "widget": "text" },
+            { "id": "pitch-deadline-date", "property": "deadlineDate", "label": "Pitch deadline (YYYY-MM-DD)", "widget": "text" },
+            { "id": "pitch-result", "property": "result", "label": "Illustrative result", "widget": "select", "optionsSource": "results" },
+            { "id": "pitch-overview", "property": "overview", "label": "Instruction overview (synthetic text)", "widget": "text" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save pitch", "editLabel": "Update pitch", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
+      "portabilityFixture": { "results": [{ "id": "NotYetKnown", "label": "Not yet known" }, { "id": "Pending", "label": "Pending" }, { "id": "Unsuccessful", "label": "Unsuccessful" }, { "id": "Successful", "label": "Successful" }, { "id": "Withdrawn", "label": "Withdrawn" }] },
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/pitch/common/pitch-add-edit.schema.ts and pitch-add-edit.config.service.ts" }, { "kind": "prototype", "source": "Results use source-derived codes, not runtime IDs; fields and validation are reduced." }]
+    },
+    {
+      "id": "pitch-view", "route": "/pitch/:pitchId", "contractRef": "../pages/instruction-pitch-referral.md#pitch",
+      "regions": [{ "id": "pitch-details", "role": "region", "summary": "View a local synthetic pitch." }],
+      "controls": [{ "id": "pitch-details", "kind": "list", "label": "Pitch details" }],
+      "actions": [{ "id": "edit-pitch", "trigger": "Edit local synthetic data." }],
+      "states": [{ "id": "data", "meaning": "Local details." }, { "id": "error", "meaning": "Local record unavailable." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/pitch/pitch-view" }, { "kind": "prototype", "source": "Related instructions and conditional production behaviors are not implemented." }]
     }
   ],
   "runtimeDependencies": [

@@ -255,6 +255,15 @@
       let connexionFormError = "";
       let connexionSaveMode = "created";
       let selectedConnexionId = null;
+      let pitchCriteria = { searchText: "", result: "all" };
+      let pitchSearchState = "idle";
+      let pitchSearchResults = [];
+      let pitchSearchError = "";
+      let pitchDraft = createPitchDraft();
+      let pitchFormState = "editing";
+      let pitchFormError = "";
+      let pitchSaveMode = "created";
+      let selectedPitchId = null;
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -368,6 +377,9 @@
           "connexion-search": "ConneXion search",
           "connexion-form": connexionFormState === "saved" ? `ConneXion ${connexionSaveMode}` : connexionDraft.id ? "Edit ConneXion" : "Create ConneXion",
           "connexion-view": "ConneXion details",
+          "pitch-search": "Pitch search",
+          "pitch-form": pitchFormState === "saved" ? `Pitch ${pitchSaveMode}` : pitchDraft.id ? "Edit pitch" : "Create pitch",
+          "pitch-view": "Pitch details",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -389,7 +401,7 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form"].includes(activePage)) {
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create", "tenancy-search", "tenancy-form", "connexion-search", "connexion-form", "pitch-search", "pitch-form"].includes(activePage)) {
           try {
             if (activePage === "activity-search") renderActivitySearch(page);
             else if (activePage === "activity-create") renderActivityAdd(page);
@@ -398,7 +410,9 @@
             else if (activePage === "tenancy-search") renderTenancySearch(page);
             else if (activePage === "tenancy-form") renderTenancyForm(page);
             else if (activePage === "connexion-search") renderConnexionSearch(page);
-            else renderConnexionForm(page);
+            else if (activePage === "connexion-form") renderConnexionForm(page);
+            else if (activePage === "pitch-search") renderPitchSearch(page);
+            else renderPitchForm(page);
           } catch (error) {
             if (!(error instanceof PrototypeFormError)) throw error;
             setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
@@ -410,6 +424,7 @@
         else if (activePage === "tenancy-view") renderTenancyView();
         else if (activePage === "tenancy-reports") renderTenancyReports();
         else if (activePage === "connexion-view") renderConnexionView();
+        else if (activePage === "pitch-view") renderPitchView();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -425,7 +440,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · ${counts.tenancies} tenancies · ${counts.connexions} ConneXions · ${counts.pitches} pitches · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -511,7 +526,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements} · Tenancies: ${counts.tenancies} · ConneXions: ${counts.connexions} · Pitches: ${counts.pitches}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -1620,13 +1635,14 @@
         status.textContent = message;
       }
 
+      function isValidIsoDate(value) {
+        if (!value) return true;
+        const date = new Date(`${value}T00:00:00Z`);
+        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+      }
+
       async function submitTenancyForm() {
-        const isValidDate = value => {
-          if (!value) return true;
-          const date = new Date(`${value}T00:00:00Z`);
-          return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-        };
-        if (!isValidDate(tenancyDraft.startDate) || !isValidDate(tenancyDraft.endDate) ||
+        if (!isValidIsoDate(tenancyDraft.startDate) || !isValidIsoDate(tenancyDraft.endDate) ||
             (tenancyDraft.startDate && tenancyDraft.endDate && tenancyDraft.startDate > tenancyDraft.endDate)) {
           tenancyFormState = "error";
           tenancyFormError = "Enter valid dates in YYYY-MM-DD format; the end date must not precede the start date.";
@@ -1849,6 +1865,139 @@
           setStatus(panel, `Could not load local ConneXion: ${error.message}`, "error");
         }
         panel.append(button("Return to ConneXion Search", "secondary-button", () => navigateTo("connexion-search")));
+        content.append(panel);
+      }
+
+      function pitchResults() {
+        return contract.pageContracts.find(item => item.id === "pitch-form").portabilityFixture.results;
+      }
+
+      function pitchResultLabel(result) {
+        return pitchResults().find(item => item.id === result)?.label || result;
+      }
+
+      function renderPitchSearch(page) {
+        content.append(renderContractForm(page.prototypeForm, pitchCriteria, {
+          searchResults: [{ id: "all", label: "All results" }, ...pitchResults()],
+        }, {
+          search: runPitchSearch,
+          create: () => navigateTo("pitch-form"),
+        }));
+        const results = section("Pitch search results", "card");
+        if (pitchSearchState === "idle") {
+          results.append(element("p", "Search synthetic pitches in browser-local SQLite."));
+        } else if (pitchSearchState === "error") {
+          setStatus(results, pitchSearchError, "error");
+        } else if (pitchSearchState === "empty") {
+          results.append(element("p", "No local demo pitches matched these criteria."));
+        } else {
+          results.append(element("p", `${pitchSearchResults.length} local result${pitchSearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          pitchSearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.projectTitle));
+            summary.append(element("span", `Company: ${item.company} · Service line: ${item.serviceLine}`));
+            summary.append(element("span", `${item.referenceCode} · ${pitchResultLabel(item.result)} · Deadline: ${item.deadlineDate}`));
+            row.append(summary, button("View pitch", "secondary-button", () => navigateTo("pitch-view", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+      }
+
+      function runPitchSearch() {
+        try {
+          pitchSearchResults = localDatabase.pitchRows(pitchCriteria);
+          pitchSearchState = pitchSearchResults.length ? "data" : "empty";
+          pitchSearchError = "";
+        } catch (error) {
+          pitchSearchState = "error";
+          pitchSearchError = `Local SQLite pitch search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function createPitchDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          projectTitle: details.projectTitle || "",
+          company: details.company || "",
+          serviceLine: details.serviceLine || "",
+          briefDate: details.briefDate || "",
+          deadlineDate: details.deadlineDate || "",
+          result: details.result || "NotYetKnown",
+          overview: details.overview || "",
+        };
+      }
+
+      function renderPitchForm(page) {
+        if (pitchFormState === "saved") {
+          const panel = section("Local SQLite save result", "card");
+          panel.append(element("p", `Pitch ${pitchSaveMode} in local SQLite. The change is saved in this browser.`));
+          panel.append(button("View this pitch", "secondary-button", () => navigateTo("pitch-view", pitchDraft)));
+          panel.append(button("Edit this pitch", "secondary-button", () => navigateTo("pitch-form", pitchDraft)));
+          panel.append(button("Create another pitch", "secondary-button", () => navigateTo("pitch-form")));
+          panel.append(button("Return to Pitch Search", "secondary-button", () => navigateTo("pitch-search")));
+          content.append(panel);
+          return;
+        }
+        content.append(renderContractForm(page.prototypeForm, pitchDraft, { results: pitchResults() }, {
+          cancel: () => pitchDraft.id ? navigateTo("pitch-view", pitchDraft) : navigateTo("pitch-search"),
+          save: submitPitchForm,
+        }, { isEdit: Boolean(pitchDraft.id), busy: pitchFormState === "saving" }));
+        if (pitchFormState === "error") setStatus(content, pitchFormError, "error");
+        if (pitchFormState === "saving") setStatus(content, "Saving the pitch to local SQLite…");
+      }
+
+      async function submitPitchForm() {
+        if (!isValidIsoDate(pitchDraft.briefDate) || !isValidIsoDate(pitchDraft.deadlineDate) ||
+            pitchDraft.briefDate > pitchDraft.deadlineDate) {
+          pitchFormState = "error";
+          pitchFormError = "Enter valid dates in YYYY-MM-DD format; the pitch deadline must not precede the brief received date.";
+          render();
+          return;
+        }
+        const draft = pitchDraft;
+        const mode = draft.id ? "updated" : "created";
+        pitchFormState = "saving";
+        pitchFormError = "";
+        render();
+        try {
+          draft.id = await localDatabase.savePitch(draft);
+          refreshDatabaseStatus(`Pitch ${mode} in local SQLite.`);
+          if (pitchDraft !== draft) return;
+          pitchSaveMode = mode;
+          pitchFormState = "saved";
+        } catch (error) {
+          if (pitchDraft !== draft || activePage !== "pitch-form") {
+            showDatabaseError(`Local SQLite pitch save failed: ${error.message}`);
+          }
+          if (pitchDraft !== draft) return;
+          pitchFormState = "error";
+          pitchFormError = `Local SQLite pitch save failed: ${error.message}`;
+        }
+        if (activePage === "pitch-form") render();
+      }
+
+      function renderPitchView() {
+        const panel = section("Local pitch details", "card");
+        try {
+          const item = localDatabase.pitchRows().find(row => row.id === selectedPitchId);
+          if (!item) throw new Error("The demo pitch no longer exists in the local database.");
+          panel.append(element("p", "Synthetic details only. Linked companies, instructions, fee lookups and conditional production behavior are not implemented.", "muted"));
+          [
+            ["Reference", item.referenceCode], ["Project title", item.projectTitle], ["Company", item.company],
+            ["Service line", item.serviceLine], ["Brief received", item.briefDate], ["Deadline", item.deadlineDate],
+            ["Illustrative result", pitchResultLabel(item.result)], ["Instruction overview", item.overview || "Not specified"],
+          ].forEach(([label, value]) => panel.append(element("p", `${label}: ${value}`)));
+          panel.append(button("Edit pitch", "secondary-button", () => navigateTo("pitch-form", item)));
+        } catch (error) {
+          setStatus(panel, `Could not load local pitch: ${error.message}`, "error");
+        }
+        panel.append(button("Return to Pitch Search", "secondary-button", () => navigateTo("pitch-search")));
         content.append(panel);
       }
 
@@ -3339,6 +3488,12 @@
           connexionFormError = "";
         }
         if (pageId === "connexion-view") selectedConnexionId = candidate ? candidate.id : null;
+        if (pageId === "pitch-form") {
+          pitchDraft = createPitchDraft(candidate || {});
+          pitchFormState = "editing";
+          pitchFormError = "";
+        }
+        if (pageId === "pitch-view") selectedPitchId = candidate ? candidate.id : null;
         activePage = pageId;
         editing = false;
         if (pageId === "requirement-search" && requirementSearchState !== "idle") {
@@ -3351,6 +3506,10 @@
         }
         if (pageId === "connexion-search" && connexionSearchState !== "idle") {
           runConnexionSearch();
+          return;
+        }
+        if (pageId === "pitch-search" && pitchSearchState !== "idle") {
+          runPitchSearch();
           return;
         }
         render();

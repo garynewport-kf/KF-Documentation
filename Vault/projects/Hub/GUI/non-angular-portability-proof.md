@@ -12,11 +12,11 @@ and Create flows. The Activities menu provides Search and a representative
 Create/Edit form. The Requirements menu offers Search, saved searches,
 representative Create/Edit, and a local status summary. The Tenancies menu
 offers Search, saved searches, and a local summary, with a prototype-only
-create action and simplified view/edit screens. The ConneXions menu offers
+create action and simplified view/edit screens. The ConneXions and Pitches menus offer
 Search and Create with simplified view/edit. Response and lookup scenarios
 are synthetic fixtures; the proof is not a replacement GUI and does
 not persist real business data. Synthetic contacts, companies, properties,
-activities, requirements, tenancies, ConneXions, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
+activities, requirements, tenancies, ConneXions, pitches, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
 browser. Create/update operations and dashboard layout changes persist locally
 in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
@@ -60,9 +60,15 @@ illustrative type. Create, view, and edit persist local text fixtures. No
 status transitions, referral actions, reward calculations, linked entities,
 CDD, authorization, or production referral validation are implemented.
 
+Pitch Search filters synthetic local rows by text and result. The compact form
+and view use synthetic company and service-line text, dates, result, and
+overview. Result codes are source-derived fixtures rather than runtime IDs;
+fee lookups, conditional fields, linked instructions, and Save and Create
+Instruction are not implemented.
+
 ### Declarative forms
 
-The Activity, Requirement, Tenancy, and ConneXion search and create/edit forms are contract-driven.
+The Activity, Requirement, Tenancy, ConneXion, and Pitch search and create/edit forms are contract-driven.
 Their `prototypeForm` definitions contain a JSON Schema for the form data and
 a separate layout with fields, option-source names, and named actions. A
 shared renderer builds the controls and buttons and validates on submission;
@@ -83,7 +89,7 @@ the contract structure; it is not loaded by the prototype at runtime.
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 25 referenced operation IDs
+  parses with 856 paths and 953 operations; all 28 referenced operation IDs
   resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
@@ -117,6 +123,11 @@ the contract structure; it is not loaded by the prototype at runtime.
   required fields, create/view/edit, reload persistence, and a 390px viewport.
   The database test also covers upgrading a version-4 snapshot with tenancy
   edits and saved searches, plus ConneXion writes, filtering, and reset.
+  Pitch browser checks exercised search, result filtering, empty results,
+  required fields, invalid and out-of-order dates, create/view/edit, reload
+  persistence, and a 390px viewport. Database tests cover upgrading a version-5
+  snapshot with existing edits and saved searches, plus pitch writes, filtering,
+  and reset.
   The declarative Activity forms were also checked for contract-driven labels,
   actions and length constraints, invalid names and enum values, and visible
   rejection of unsupported schema keywords and invalid patterns. The data
@@ -175,6 +186,9 @@ the contract structure; it is not loaded by the prototype at runtime.
   recipient, and requirement are unlinked synthetic text; the type identifiers
   and form requiredness are prototype fixtures. Production action, status,
   source, reward, role, and CDD behavior remains unimplemented.
+- Pitch Search and create/update use local SQLite. Company, service line, and
+  overview are unlinked synthetic text; the form does not implement production
+  lookups, confidentiality, fee/result conditions, or instruction creation.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -190,7 +204,7 @@ the contract structure; it is not loaded by the prototype at runtime.
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
-  Activity, Requirement, Tenancy, and ConneXion Search and Create flows. Property lookups, map/geocoding, full
+  Activity, Requirement, Tenancy, ConneXion, and Pitch Search and Create flows. Property lookups, map/geocoding, full
   conditional property/activity schemas, and API responses remain runtime
   dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local

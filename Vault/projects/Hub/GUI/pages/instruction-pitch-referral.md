@@ -54,6 +54,11 @@ behavior for instruction transitions.
 
 ## Pitch
 
+The [static portability prototype](../non-angular-portability-proof.md)
+offers Search and Create navigation with simplified local view/edit. It does
+not implement linked instructions, runtime lookups, or the full production
+validation and conditional fields.
+
 ### Routes
 
 - `/pitch/search`

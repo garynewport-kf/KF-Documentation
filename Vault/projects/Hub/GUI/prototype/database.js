@@ -519,6 +519,45 @@
     });
   }
 
+  function pitchRows({ searchText = "", result = "all" } = {}) {
+    const text = searchText.trim();
+    return selectRows(
+      `SELECT id, reference_code AS referenceCode, project_title AS projectTitle, company, service_line AS serviceLine,
+              brief_date AS briefDate, deadline_date AS deadlineDate, result, overview, details_json AS detailsJson
+       FROM pitches
+       WHERE (? = '' OR LOWER(reference_code || ' ' || project_title || ' ' || company || ' ' ||
+              service_line || ' ' || overview) LIKE ?)
+         AND (? = 'all' OR result = ?)
+       ORDER BY project_title COLLATE NOCASE, id`,
+      [text, `%${text.toLowerCase()}%`, result, result],
+    );
+  }
+
+  function savePitch(draft) {
+    const now = new Date().toISOString();
+    const values = [draft.projectTitle.trim(), draft.company.trim(), draft.serviceLine.trim(),
+      draft.briefDate, draft.deadlineDate, draft.result, draft.overview.trim(), JSON.stringify(draft), now];
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE pitches SET project_title = ?, company = ?, service_line = ?, brief_date = ?, deadline_date = ?,
+           result = ?, overview = ?, details_json = ?, updated_at = ? WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The pitch no longer exists in the local database.");
+        return draft.id;
+      }
+      const nextId = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM pitches").nextId;
+      sql.run(
+        `INSERT INTO pitches (reference_code, project_title, company, service_line, brief_date, deadline_date,
+                              result, overview, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-P-${String(nextId).padStart(3, "0")}`, ...values.slice(0, 8), now, now],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -559,8 +598,26 @@
               (SELECT COUNT(*) FROM activities) AS activities,
               (SELECT COUNT(*) FROM requirements) AS requirements,
               (SELECT COUNT(*) FROM tenancies) AS tenancies,
-              (SELECT COUNT(*) FROM connexions) AS connexions`,
+              (SELECT COUNT(*) FROM connexions) AS connexions,
+              (SELECT COUNT(*) FROM pitches) AS pitches`,
     );
+  }
+
+  function seedPitches() {
+    const timestamp = "2026-01-15T12:00:00.000Z";
+    [
+      { projectTitle: "Sampletown development advice", company: "Example Developments Ltd", serviceLine: "Residential", briefDate: "2026-01-05", deadlineDate: "2026-02-01", result: "NotYetKnown", overview: "Synthetic development advice pitch" },
+      { projectTitle: "Example City office strategy", company: "Northwind Demo Ltd", serviceLine: "Commercial", briefDate: "2026-02-01", deadlineDate: "2026-03-01", result: "Pending", overview: "Synthetic office strategy pitch" },
+      { projectTitle: "Demo portfolio appraisal", company: "Sample Holdings Ltd", serviceLine: "Valuation", briefDate: "2025-10-01", deadlineDate: "2025-11-01", result: "Successful", overview: "Synthetic portfolio appraisal pitch" },
+    ].forEach((item, index) => {
+      sql.run(
+        `INSERT INTO pitches (reference_code, project_title, company, service_line, brief_date, deadline_date,
+                              result, overview, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-P-${String(index + 1).padStart(3, "0")}`, item.projectTitle, item.company, item.serviceLine,
+          item.briefDate, item.deadlineDate, item.result, item.overview, JSON.stringify(item), timestamp, timestamp],
+      );
+    });
   }
 
   function seedConnexions() {
@@ -1061,6 +1118,41 @@
       }
     }
 
+    if (version < 6) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE pitches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            project_title TEXT NOT NULL,
+            company TEXT NOT NULL,
+            service_line TEXT NOT NULL,
+            brief_date TEXT NOT NULL,
+            deadline_date TEXT NOT NULL,
+            result TEXT NOT NULL,
+            overview TEXT NOT NULL DEFAULT '',
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX pitches_result_idx ON pitches(result);
+        `);
+        seedPitches();
+        sql.run("PRAGMA user_version = 6");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -1087,6 +1179,8 @@
       tenancyReport,
       connexionRows,
       saveConnexion,
+      pitchRows,
+      savePitch,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -1102,6 +1196,7 @@
         sql.run("DELETE FROM tenancies");
         sql.run("DELETE FROM tenancy_saved_searches");
         sql.run("DELETE FROM connexions");
+        sql.run("DELETE FROM pitches");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
@@ -1110,6 +1205,7 @@
         seedRequirements();
         seedTenancies();
         seedConnexions();
+        seedPitches();
       }),
     });
   }
