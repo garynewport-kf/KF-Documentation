@@ -29,7 +29,7 @@ and appropriate approval. Details and outstanding tasks are in
 | WebJob handler inventory | Substantially complete | 27 WebJob modules and 60+ handler classes are catalogued. |
 | Core business domain | Complete for source review | Contact, Property, Activity, Requirement, Tenancy, and Offer coverage is documented. |
 | API workflows | Complete for source review | Six end-to-end workflows are documented. |
-| Process flows | Substantially complete | 15 Mermaid process-flow diagrams are documented, including representative search projection and targeted tenancy refresh. |
+| Process flows | Substantially complete | 16 Mermaid process-flow diagrams include representative search projection and selected Email, Qube Contact and Thirdfort failure paths. |
 | Business rules | Substantially complete | 41 integration-rule scenarios plus 23 remaining state-machine scenarios are documented. |
 | Angular GUI analysis | Source-derived v1 contract draft; portability proof validated | Routes, page contracts, Dashboard P2 variants, runtime/API dependencies, design tokens, and a browser-validated non-Angular proof with browser-local SQLite data and CRUD are recorded; product/accessibility approval and P4 comparison remain open. |
 | Queue/topic configuration | Partial | Dev/local names are in repository configuration; production naming and transport policies remain unverified. |
@@ -42,7 +42,7 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 
 - Documented the system context, runtime projects, data stores, integrations, and asynchronous processing pattern.
 - Catalogued 27 WebJob modules and 60+ handler classes in [message-transport-inventory.md](../Architecture%20%26%20Infrastructure/message-transport-inventory.md).
-- Added 15 Mermaid diagrams to [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md), including representative search indexing and projection consistency.
+- Added 16 Mermaid diagrams to [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md), including search projection and selected handler error, retry and reconciliation paths.
 - Added 41 integration-rule Gherkin scenarios to [business-rules.md](../Architecture%20%26%20Infrastructure/business-rules.md).
 - Documented core entities and relationships in [CORE-DOMAIN.md](../Core%20Business%20Domain/CORE-DOMAIN.md).
 - Documented six API journeys in [API-WORKFLOWS.md](../Core%20Business%20Domain/API-WORKFLOWS.md).
@@ -70,7 +70,7 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 | High | Document monitoring, alerting, security, ownership, SLAs, deployment, rollback, and incident response | Operations / Security / DevOps | Operations handoff |
 | Medium | Review the v1 GUI contract and source-derived behavior with product; decide browser/accessibility requirements | Front-end SME / Product / Accessibility | Corrections, approval, and browser/accessibility decisions |
 | Medium | Investigate other entity indexing, full reconciliation and search recovery | Engineering / Operations | Further source and operational evidence |
-| Medium | Add top-handler error, retry, and reconciliation flows | Engineering / Operations | Error-path diagrams and rules |
+| Medium | Verify the Qube message timestamp round trip; trace further high-risk handlers and recovery paths | Engineering / Operations | Further error, retry, reconciliation and idempotency evidence |
 | Medium | Document remaining document visibility, scheduling, retry, and idempotency rules | Engineering / Product | Additional Gherkin scenarios |
 
 The vanilla portability proof is not a replacement GUI. Replacement GUI

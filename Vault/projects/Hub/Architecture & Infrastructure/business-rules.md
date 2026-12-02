@@ -293,9 +293,9 @@ Feature: Integration result processing
     And the serialized errors are stored
     And a deposit-registration-failed event is published
 
-  Scenario: Stale Qube synchronization messages are skipped
+  Scenario: Qube synchronization is skipped by timestamp comparison
     Given a Qube synchronization message is received
-    When a newer successful synchronization already exists
+    When the stored LastSuccessfulSync is later than the message RequestTime
     Then the message is logged as stale
     And no entity is sent to Qube
 
@@ -305,6 +305,9 @@ Feature: Integration result processing
     Then processing fails with an out-of-range error
     And the failure is logged and rethrown
 ```
+
+The original request timestamp's survival through queue deserialization is
+unverified; see the [selected handler trace](./process-flows.md#selected-handler-errors-retries-and-reconciliation).
 
 ## Email consent and suppression rules
 
@@ -341,13 +344,17 @@ Feature: Email consent and suppression
     Then the email is treated as successfully handled
     And no message is sent
 
-  Scenario: Email send failures retry up to the configured handler limit
+  Scenario: Email send failures update the error status threshold
     Given an outbox or error email is being sent
     When the email strategy throws an exception
     Then the send retry count is incremented
     And the error details are stored
     And the email is marked Error after five or more retries
 ```
+
+The five-failure threshold sets the status but does not prevent later attempts
+for an `Error` email. Queue retry and poison behaviour is separate; see the
+[selected handler trace](./process-flows.md#selected-handler-errors-retries-and-reconciliation).
 
 ## Rules requiring further extraction
 

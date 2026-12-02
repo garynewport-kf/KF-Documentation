@@ -8,7 +8,7 @@ This file records what has been delivered. It is not the active backlog; see [RE
 |---|---|---|
 | Architecture | System context, runtime inventory, hosting evidence, stores, transports, and integration boundaries | [architecture-blueprint.md](../Architecture%20%26%20Infrastructure/architecture-blueprint.md), [source-inventory.md](../Architecture%20%26%20Infrastructure/source-inventory.md) |
 | Handler inventory | 27 WebJob modules and 60+ handler classes with triggers, message types, and responsibilities | [message-transport-inventory.md](../Architecture%20%26%20Infrastructure/message-transport-inventory.md) |
-| Process flows | 15 Mermaid diagrams covering asynchronous processing, Thirdfort, notifications, CDD, consent, documents, tenancy, brochures, integration results, email, contact address/property-association changes, user reassignment, and representative search projection | [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md) |
+| Process flows | 16 Mermaid diagrams covering asynchronous processing, Thirdfort, notifications, CDD, consent, documents, tenancy, brochures, integration results, email, contact address/property-association changes, user reassignment, representative search projection, and selected handler failure paths | [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md) |
 | Integration rules | 41 Gherkin scenarios covering integrations, consent, notifications, CDD, tenancy, brochures, and result handlers | [business-rules.md](../Architecture%20%26%20Infrastructure/business-rules.md) |
 | Core domain | Contact, Property, Activity, Requirement, Tenancy, Offer, relationships, and business processes | [CORE-DOMAIN.md](../Core%20Business%20Domain/CORE-DOMAIN.md) |
 | API workflows | Six end-to-end workflows with API sequences, preconditions, and state changes | [API-WORKFLOWS.md](../Core%20Business%20Domain/API-WORKFLOWS.md) |
@@ -22,7 +22,7 @@ This file records what has been delivered. It is not the active backlog; see [RE
 
 - 27 WebJob modules
 - 60+ handler classes
-- 15 Mermaid process-flow diagrams
+- 16 Mermaid process-flow diagrams
 - 41 integration-rule Gherkin scenarios
 - 23 remaining state-machine/validation Gherkin scenarios
 - 64 Gherkin scenarios overall
@@ -36,6 +36,7 @@ The following remain open and must not be presented as complete:
 - Product approval of the source-derived GUI contract, browser matrix, and accessibility requirements
 - Monitoring, security, SLA, deployment, and operations handoff
 - Additional handler-level error, retry, reconciliation, and idempotency coverage
+- Actual Qube queue-message timestamp round-trip and production recovery verification
 - Other entity indexing paths and production search consistency, reconciliation, and recovery guarantees
 - Product/SME review of the newly documented Activity and Requirement status rules
 - Replacement GUI implementation and P4 rendered comparison (the vanilla portability specimen is not a replacement prototype)
@@ -59,6 +60,8 @@ evidence or source of confirmation is recorded.
 | Activity and Requirement status behavior documented from handlers | Verified | Activity/Requirement configuration, validation, update, offer-state, and completion handlers and associated unit tests; unsupported generic transition matrices removed | Documentation review | 2026-12-01 |
 | Contact address/property-association and user reassignment flows documented | Verified | Contact address update/removal handlers and tests; user reassignment API, queue message, WebJob worker, and integration event source | Documentation review | 2026-12-01 |
 | Representative search projection flow documented from source | Verified | Contact handlers, queue aggregation and publishing, Elasticsearch WebJob and Contact feed, SQL view, search descriptors, tenancy refresh and aggregation tests reviewed; no live or production verification implied | Source documentation review | 2026-12-02 |
+| Selected Email, Qube Contact and Thirdfort failure and recovery paths documented | Verified | Handler, queue wrapper, host, service and relevant unit-test source reviewed; getter-only timestamp tested with an equivalent local Newtonsoft.Json 13.0.3 probe, not the actual message or queue | Source documentation review and local probe | 2026-12-02 |
+| Qube original request timestamp preserved through actual queue round trip | Pending | Test the real serialized message and deployed queue/worker; probe suggests a risk | — | — |
 | Production search consistency, reconciliation and recovery | Pending | Operations configuration, monitoring and recovery procedures, and production validation required | — | — |
 | Versioned GUI contract and schema structure | Verified | JSON parse and required-field checks pass; all 26 route references resolve; the OpenAPI snapshot has 856 paths and 953 operations; all 16 unique contract operation IDs exist in the snapshot and every page-operation method/path matches | Local contract validation | 2026-12-01 |
 | Contact Search/Create client validation and error handling | Verified | Shared text control omits an unset pattern; all three focused text-control regression tests pass; Angular development build and targeted lint pass. The selected Contact Search/Create specs remain blocked by the test runner reporting `ts-auto-mock is not configured correctly` (28 of 31 tests failed) | Angular build, focused test, lint, and local browser | 2026-12-01 |

@@ -86,7 +86,10 @@ but production validation and review remain open.
 - **Delivered:** representative Contact indexing and targeted tenancy refresh
   are documented in the [search projection flow](../Architecture%20%26%20Infrastructure/process-flows.md#search-indexing-and-projection-consistency).
   Other feeds, full reconciliation and production guarantees remain open.
-- Add error, retry, reconciliation, and idempotency flows for the highest-risk handlers.
+- **Delivered:** selected Email, Qube Contact, and Thirdfort error, retry and
+  reconciliation paths are traced in [process-flows.md](../Architecture%20%26%20Infrastructure/process-flows.md#selected-handler-errors-retries-and-reconciliation).
+  Verify the Qube message timestamp round trip and investigate remaining
+  high-risk handlers, production recovery and idempotency separately.
 - Add remaining document visibility and notification scheduling rules.
 
 ### 5. GUI product and accessibility review — medium priority

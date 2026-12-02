@@ -264,9 +264,9 @@ flowchart TD
     tdsAttach --> qubeQueue["Queue Qube tenancy and attachment synchronization"]
 
     type -->|Qube synchronization| qubeValidate["Validate ID and supported entity type"]
-    qubeValidate --> qubeFresh{"No newer successful sync exists?"}
-    qubeFresh -->|no| qubeSkip["Log and skip stale message"]
-    qubeFresh -->|yes| qubeLoad["Load entity view model"]
+    qubeValidate --> qubeFresh{"Last successful sync is later than message RequestTime?"}
+    qubeFresh -->|yes| qubeSkip["Log and skip message"]
+    qubeFresh -->|no| qubeLoad["Load entity view model"]
     qubeLoad --> qubeSend["Send entity or tenancy attachments to Qube"]
 ```
 
@@ -308,8 +308,8 @@ flowchart TD
     whitelist -->|recipients remain| strategy["Select email server strategy and send"]
     strategy -->|success| sent["Mark Sent and mark recipients sent"]
     strategy -->|failure| retry["Increment retry count and save error"]
-    retry -->|fewer than five retries| requeue["Allow host-level retry"]
-    retry -->|five or more retries| error["Mark email Error"]
+    retry --> thrown["Rethrow to queue wrapper"]
+    retry -->|five or more failures| error["Mark email Error; status remains eligible for sending"]
 ```
 
 Sources:
@@ -582,6 +582,167 @@ Sources:
 - `src/KnightFrank.Antares.Search/Contact/QueryHandlers/ContactSearchSelectPageableQueryHandler.cs`, `ContactSearchSelectPageableSearchDescriptor.cs`, and `ContactDuplicateSearchPageableSearchDescriptor.cs`
 - `src/KnightFrank.Antares.Search/Tenancy/QueryHandlers/TenanciesToRefreshQueryHandler.cs` and `TenanciesToRefreshSearchDescriptor.cs`
 - `src/Tests/KnightFrank.Antares.Common.Tests/Azure/Services/AggregateElasticSearchQueueMessageClientTests.cs`
+
+## Selected handler errors, retries and reconciliation
+
+These are source traces of three selected paths, not a production runbook or a
+claim that every handler has the same retry behaviour.
+
+```mermaid
+flowchart TD
+    email["Email queue message"] --> emailValidate["Validate existence and size"]
+    emailValidate -->|exception| host["Standard queue wrapper logs and rethrows"]
+    emailValidate -->|valid| send["Filter recipients and send"]
+    send -->|send or follow-up throws| emailError["Save error and increment SendRetries; rethrow"]
+    send -->|no allowed recipients| emailSent["Mark Sent without sending"]
+    emailError --> host
+    emailError -->|five or more| errorStatus["Set Error; remains eligible for later attempts"]
+
+    qube["Qube Contact synchronization message"] --> fresh{"LastSuccessfulSync later than message RequestTime?"}
+    fresh -->|yes| skip["Log and skip"]
+    fresh -->|no| qubeCall["Load Contact and call Qube"]
+    qubeCall -->|some failures handled inside service or helper| notify["Log; notify where configured; may return normally"]
+    qubeCall -->|exception escapes| host
+
+    thirdfort["Thirdfort request message"] --> validate["Validate and call Thirdfort"]
+    validate -->|validation or returned API errors| response["Buffer error response for Contact"]
+    validate -->|exception escapes| host
+    validate -->|accepted| record["Save external transaction ID against Contact"]
+    poll["Scheduled Thirdfort inbox poll"] --> match{"Closed or aborted transaction has local ID match?"}
+    match -->|yes| pollResponse["Buffer response for matched Contact"]
+    match -->|no| unmatched["No response queued for that transaction by this poll"]
+```
+
+### Queue and retry boundaries
+
+- The main WebJob wrapper deserializes the queue message, invokes the handler,
+  and calls `operation.Succeeded()`, which publishes buffered messages. When an
+  exception escapes the action or success publication, the wrapper logs it,
+  marks the operation failed and rethrows. A normal handler return does not
+  establish that an external operation succeeded.
+- The main host selects the standard queue processor unless
+  `Api.Settings.UseExponentialStrategy` parses as true. The optional
+  exponential processor releases a failed message with a randomized delay
+  based on visibility timeout and dequeue count, capped at 600 seconds, until
+  its `MaxDequeueCount` is reached; success and the limit are delegated to the
+  SDK base processor. The host can configure queue visibility timeout and batch
+  size. Actual production settings, SDK retry limit and poison handling must
+  be confirmed; do not infer them from the email record's retry counter.
+- Batch email uses a separate timer-driven `BatchQueueWrapper`, not that
+  standard processor. It invokes the email handler on dequeues below five;
+  at dequeue count five or greater it copies the message to its configured
+  poison queue before invoking the handler, then deletes the original.
+  Exceptions during an attempt are logged and the message is not explicitly
+  deleted in that failure path. Queue deletion errors can also be logged by
+  the wrapper. Visibility, subsequent delivery and operational handling
+  depend on the queue and deployment configuration.
+
+### Email: errors and repeat delivery
+
+- The handler validates existence and total size before checking status or
+  entering its send/error-update block. Those early exceptions are logged and
+  rethrown, but this handler does not increment `SendRetries` for them.
+- `Outbox` and `Error` statuses are eligible to send; other statuses are
+  logged and skipped. A failure in preparation, sending or the normal
+  success follow-up increments `SendRetries`, saves error details, sets
+  `Error` at five or more failures, and rethrows. Five is a status threshold,
+  **not** a hard limit on future attempts. The existing unit tests exercise
+  the fourth and fifth failures and the eligibility of `Error`.
+- If the whitelist removes every recipient, the special exception path logs
+  a warning and calls the success routine without sending. That routine marks
+  the email and all original recipients sent and performs its tenancy
+  follow-up; this status alone is not proof of delivery.
+- Sending happens before saving the sent status and subsequent tenancy search
+  follow-up. If sending succeeds but later work fails, persisted status and
+  error details depend on the failure point; reprocessing can create a
+  duplicate-send risk. Neither this ordering nor the status check proves
+  exactly-once delivery.
+- The delayed-message scheduler selects `ScheduledToSend` records, changes
+  them to `Outbox`, saves and publishes email/text messages. It is not, in
+  the inspected code, a general reconciliation job for `Outbox` or `Error`
+  records. It saves before queue publication, so a publication failure is a
+  separate recovery concern.
+
+### Qube: selective failure reporting and stale-message guard
+
+- The handler rejects an empty ID or unsupported type with an exception.
+  For Contact, it compares `LastSuccessfulSync` with the message's
+  `RequestTime`, skips if the former is strictly later, otherwise loads the
+  current Contact and invokes the Qube helper.
+- `RequestTime` is a getter-only property initialized to the current time on
+  construction. The queue wrapper deserializes with Newtonsoft.Json settings
+  whose custom converter targets export events, not Qube messages. A local
+  Newtonsoft.Json 13.0.3 probe of an equivalent getter-only timestamp ignored
+  the serialized timestamp and used the construction time. This raises a
+  stale-message-guard risk; verify an actual Qube queue-message round trip
+  before relying on original request-time ordering. This probe was not an
+  end-to-end queue test.
+- On the Contact path, `QubeApiClient` logs non-success HTTP responses and
+  calls failure-email and failure-queue notification services before returning
+  null. `QubeServiceBase` returns an error result; the Contact command attempts
+  to store `QubeErrorOccurred` and itself logs and swallows exceptions.
+  Exceptions inside the base service are also logged
+  and notification is attempted. Failure email is configuration-dependent;
+  the failure queue service excludes specific request types. These
+  notifications are not proof of a successful replay or reconciliation.
+- The surrounding `QubeHelper` logs and swallows most exceptions, but rethrows
+  `PropertyLandlordsDuplicateInQubeException`; it can also skip calls in a
+  disabled mode. Other entity paths have overrides or bypass this helper, so
+  the Contact sequence is not universal. A normally completed queue invocation
+  may therefore represent a skipped or failed external synchronization.
+- The base service records `LastSuccessfulSync` for a successful response
+  without warnings or errors; successful responses containing warnings or
+  errors notify instead. The timestamp comparison is not a global idempotency
+  guarantee, and the inspected path does not establish a consumer or replay
+  policy for the separate Qube failure queue.
+
+### Thirdfort: error responses and partial reconciliation
+
+- Request validation errors and client-returned errors buffer a response
+  message rather than throwing. The client turns HTTP 400, 401 and 403 into
+  error responses; other unhandled responses and exceptions propagate.
+  Accepted requests save the external transaction ID locally **after** the
+  external call. If the external call succeeds but local saving or subsequent
+  processing fails, a retry may issue another request; no end-to-end
+  deduplication guarantee was established.
+- The scheduled inbox poll fetches messages and matches closed or aborted
+  transaction events by locally stored external ID. A matched event buffers
+  a response; a closed/aborted event without a local match is neither queued
+  as a response nor added to the acknowledgement list by this handler. This
+  poll processes known IDs, not a complete reconciliation of externally
+  created transactions missing locally.
+- For a matched aborted event, the poll buffers an error response, deletes
+  its local transaction record and acknowledges the inbox message before the
+  wrapper publishes buffered messages. Failure between these steps can leave
+  them inconsistent. For successful report processing, the response handler
+  downloads and stores a blob, saves the Contact attachment and removes the
+  local transaction, then calls the inbox acknowledgement. These are separate
+  external and local operations; the inspected callers do not inspect the
+  error response returned by `AcknowledgeMessage`.
+- `POST thirdfort/retrigger/{contactId}` is a separate user-invoked recovery
+  path: it is allowed only when the latest Contact CDD validity has
+  `ThirdfortError`, buffers a new request and sets the status to `Pending`.
+  It is not evidence that all failed requests or unmatched inbox messages are
+  automatically retried or reconciled.
+
+**Open verification:** confirm production queue configuration, failure-queue
+consumers, visibility and poison procedures, alerts, ownership, replay
+authorization and reconciliation of external side effects. Verify the actual
+Qube timestamp round trip and email/Thirdfort failure windows before prescribing
+operational replay. No production messages were sent or replayed in this trace.
+
+Sources:
+
+- `src/WebJobs/KnightFrank.Antares.WebJobs/Functions.cs`, `Program.cs`, `JsonSettings.cs`, and `QueueWrappers/BatchQueueWrapper.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs.Common/WebJobsOperationHolder.cs`, `HubQueueProcessorFactory.cs`, and `ExponentialQueueProcessor.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs.Email/MessageHandlers/SendEmailQueueMessageHandler.cs` and `CommandHandlers/DelayedMessagesQueueCommandHandler.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs/MessageHandlers/QubeSynchronizationQueueMessageHandler.cs` and `src/KnightFrank.Antares.Common/Queue/Messages/QubeSynchronizationQueueMessage.cs`
+- `src/KnightFrank.Antares.Domain/Common/Services/Qube/Helpers/QubeHelper.cs`, `Services/QubeApiClient.cs`, `QubeServiceBase.cs`, `QubeFailureQueueService.cs`, and `QubeFailureEmailService.cs`
+- `src/KnightFrank.Antares.Domain/Contact/CommandHandlers/SendContactToQubeCommandHandler.cs`
+- `src/WebJobs/KnightFrank.Antares.WebJobs.Thirdfort/MessageHandlers/ThirdfortRequestQueueMessageHandler.cs` and `ThirdfortResponseQueueMessageHandler.cs`
+- `src/KnightFrank.Antares.Domain/ExternalServices/Thirdfort/Client/ThirdfortClient.cs`, `CommandHandlers/ThirdfortReportRequestCommandHandler.cs`, and `RetriggerThirdfortRequestCommandHandler.cs`
+- `src/KnightFrank.Antares.Api/Controllers/ThirdfortController.cs`
+- `src/Tests/KnightFrank.Antares.WebJobs.Email.UnitTests/MessageHandlers/SendEmailQueueMessageHandlerTests.cs` and `src/Tests/KnightFrank.Antares.Domain.UnitTests/ExternalServices/Thirdfort/CommandHandlers/ThirdfortReportRequestCommandHandlerTests.cs`
 
 ## Process documentation gaps
 
