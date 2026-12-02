@@ -26,7 +26,7 @@ flowchart LR
 | Checkpoint | Status | What remains |
 |---|---|---|
 | Current-state source documentation | Substantially complete | Selected additional handler and error-path coverage remains optional follow-up. |
-| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; review pending | Dashboard P2, v1 machine-readable contract, runtime/API dependencies, design tokens, and a browser-validated vanilla specimen are recorded. The specimen exercises Dashboard, Contact, Company, Property, and representative Activity search/create flows against persistent browser-local SQLite, including create/update and reset. Exact Angular API request/status verification remains pending; product/browser/accessibility approval remains open, and P4 comparison follows an approved replacement prototype. |
+| GUI source-derived contract, P0-P3 | Draft and validated portability specimen delivered; page review pending | Desktop Edge and Chrome and WCAG 2.2 AA targets are selected. Page-by-page approval, detailed browser coverage and accessibility conformance remain open. Exact Angular API request/status verification remains pending; P4 comparison follows an approved replacement prototype. |
 | Production configuration and transports | Partial | Confirm production hosting, naming and operational transport policies. |
 | Business and technical validation | Not started | Obtain SME review and approval of documented behaviour. |
 | Operations handoff | Not started | Confirm ownership, monitoring, security, service levels and recovery. |
@@ -94,13 +94,16 @@ but production validation and review remain open.
 
 ### 5. GUI product and accessibility review — medium priority
 
-**Status:** Pending reviewer availability
+**Status:** In progress; browser and accessibility targets selected, page-by-page review pending
 
-- Confirm mandatory versus configurable fields, columns, panels, and tabs.
-- Confirm supported browsers and resolve the Edge/Chrome discrepancy.
-- Confirm keyboard navigation, focus order, announcements, contrast, and touch
-  target requirements.
-- Confirm which source-derived behavior is approved product policy.
+- Review mandatory versus configurable fields, columns, panels, tabs and
+  role-dependent behavior page by page. [Dashboard high-level decisions](../GUI/pages/dashboard.md#product-review-decisions)
+  are recorded; detailed widget metrics and other pages remain open.
+- Verify current desktop Edge and Chrome, resolve the reported Chrome issue,
+  and confirm detailed browser, OS and device coverage.
+- Define and test WCAG 2.2 AA conformance, including keyboard navigation,
+  focus, announcements, contrast and touch targets.
+- Record which source-derived behavior is approved product policy.
 
 **Deliverable:** Product, browser, and accessibility decisions recorded against
 the GUI parity specification.
@@ -108,7 +111,7 @@ the GUI parity specification.
 ### 6. Framework-agnostic GUI regeneration contract — high priority
 
 **Status:** Source-derived v1 draft and browser-validated non-Angular portability
-specimen delivered; product approval and browser/accessibility decisions remain pending
+specimen delivered; page approval and browser/accessibility verification remain pending
 
 - Define a versioned, machine-readable UI specification independent of
   Angular, Bootstrap, and any target rendering framework. Cover routes, page
@@ -142,9 +145,9 @@ specimen delivered; product approval and browser/accessibility decisions remain 
   and assets: colors, typography, spacing, control dimensions, breakpoints,
   responsive rules, and visual states. **Source/live-derived token inventory
   recorded** in [p3-visual-contract.md](../GUI/p3-visual-contract.md).
-- Record approved browser, accessibility, keyboard, screen-reader, contrast,
-  and touch-target requirements; leave unresolved decisions explicitly marked.
-  **Pending product/accessibility owner decisions**, not inferred from source.
+- Record approved browser and accessibility targets and detailed test scope.
+  **Current desktop Edge and Chrome and WCAG 2.2 AA selected;** detailed
+  coverage and conformance evidence remain pending.
 - Validate portability by asking an implementer to build representative
   screens in a non-Angular framework using only the documented contract. Record
   any assumptions or missing inputs and update the contract. **A vanilla

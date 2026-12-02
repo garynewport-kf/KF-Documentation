@@ -23,6 +23,24 @@ documents and defines machine-readable dashboard and contact-search
 representatives. Source-derived coverage is not product approval; runtime
 values and unresolved behavior decisions remain explicit dependencies.
 
+## Product review decisions
+
+On 2026-12-02, the user confirmed they can approve these product decisions:
+
+- The replacement GUI's desktop browser target is current Microsoft Edge and
+  Google Chrome. This is a support target, not evidence that either browser
+  passes testing; exact version, operating-system and device coverage remains
+  to be specified.
+- The accessibility target is WCAG 2.2 Level AA. Conformance, test scope and
+  evidence for keyboard, screen readers, contrast and other criteria remain
+  open.
+- Fields, configurable regions and role-dependent behavior will be reviewed
+  and approved page by page, starting with Dashboard. Neither the source
+  baseline nor the synthetic prototype has been approved wholesale.
+
+The [Dashboard review](./pages/dashboard.md#product-review-decisions) records
+the initial decisions; detailed widget metrics and other pages remain open.
+
 ## Canonical page specification
 
 Each page document should describe:
@@ -86,5 +104,5 @@ contract.
 
 The schema and instance are framework-neutral. The small
 [vanilla HTML portability proof](./prototype/index.html) is a contract consumer,
-not a replacement product or a P4 target. Product, browser, and accessibility
-approvals remain pending.
+not a replacement product or a P4 target. Page-level product approval,
+browser coverage details, and accessibility conformance remain pending.

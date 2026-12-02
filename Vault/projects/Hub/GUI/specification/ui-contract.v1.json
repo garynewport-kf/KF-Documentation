@@ -1834,11 +1834,11 @@
   ],
   "accessibility": {
     "status": "pending",
-    "targetStandard": null,
+    "targetStandard": "WCAG 2.2 AA",
     "openDecisions": [
-      "Approve supported browser matrix; source favors Chrome while Edge has been reported usable and Chrome issues were reported.",
-      "Set accessibility target and test scope for keyboard/focus, screen-reader announcements, contrast, and touch targets.",
-      "Confirm whether the current controls and page behaviors are approved product policy."
+      "Current desktop Edge and Chrome are the approved browser target; confirm detailed version, operating-system and device coverage and test both.",
+      "Define and complete the WCAG 2.2 AA test scope, including keyboard/focus, screen-reader announcements, contrast, and touch targets.",
+      "Review fields and role-dependent behavior page by page; Dashboard is first."
     ]
   },
   "portabilityProof": {

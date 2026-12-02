@@ -68,7 +68,7 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 | High | Confirm retry, visibility timeout, dead-letter, poison-message, and idempotency policies | DevOps / Operations | Operational transport rules |
 | High | Review core entities, workflows, state transitions, and business rules | Hub SME / Product | Corrections and approval |
 | High | Document monitoring, alerting, security, ownership, SLAs, deployment, rollback, and incident response | Operations / Security / DevOps | Operations handoff |
-| Medium | Review the v1 GUI contract and source-derived behavior with product; decide browser/accessibility requirements | Front-end SME / Product / Accessibility | Corrections, approval, and browser/accessibility decisions |
+| Medium | Review GUI fields and roles page by page; verify desktop Edge/Chrome and WCAG 2.2 AA | Front-end SME / Product / Accessibility | Page decisions, detailed coverage and conformance evidence |
 | Medium | Investigate other entity indexing, full reconciliation and search recovery | Engineering / Operations | Further source and operational evidence |
 | Medium | Verify the Qube message timestamp round trip; trace further high-risk handlers and recovery paths | Engineering / Operations | Further error, retry, reconciliation and idempotency evidence |
 | Medium | Document remaining document visibility, scheduling, retry, and idempotency rules | Engineering / Product | Additional Gherkin scenarios |

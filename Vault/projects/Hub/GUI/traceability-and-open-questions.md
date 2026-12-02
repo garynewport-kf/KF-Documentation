@@ -50,7 +50,7 @@
 - The authenticated Edge session exposes the Swagger UI at
   `/api/swagger/ui/index`.
 - Chrome has reported issues against the same pre-production environment; the
-  cause and supported-browser decision remain unresolved.
+  cause remains unresolved.
 - The machine-level unauthenticated HTTP probe cannot substitute for an
   authenticated browser walkthrough, so endpoint availability and rendered
   behavior must be recorded separately.
@@ -63,7 +63,7 @@ source-confirmed behavior:
 | How is navigation protected when edits are incomplete? | Selected edit and administration routes use a navigation-block guard and confirmation modal; browser unload is also blocked while the service is active. | Confirmed, partial route coverage |
 | How are common HTTP failures handled? | `403` navigates to `noAccess`, `404` to `notFound`, `408` and `5xx` show a shared HTTP error, and `503` reloads the application. Some `400`, `401`, and `405` paths retain migration TODOs. | Confirmed, with incomplete legacy paths |
 | What responsive behavior exists? | The main menu observes small and extra-small breakpoints and switches to mobile mode; page-family collapse and overflow rules are documented in the P3 visual contract. | P3 specified; rendered breakpoint verification is P4 |
-| Which supported browser should be used for parity verification? | The pre-production dashboard and OpenAPI endpoint are usable in Edge, while the user reports issues in Chrome. Source documentation previously indicated a Chrome preference, so the deployed behavior and source expectation currently disagree. | Confirmed discrepancy; browser investigation required |
+| Which supported browser should be used for parity verification? | Current desktop Edge and Chrome are the approved target; the pre-production dashboard and OpenAPI endpoint were usable in Edge, while Chrome issues were reported. | Target decided; browser investigation and coverage details required |
 | What loading behavior exists? | Busy containers, page spinners, labels, and component-level busy flags are used for asynchronous work. | Confirmed; exact empty-state copy varies by screen |
 | Is route state retained? | A custom route-reuse strategy can preserve or reset a component based on route config, reset mode, query parameters, or route parameter changes. | Confirmed |
 | Is accessibility complete? | The source contains some ARIA labels/hidden decorative icons and labelled controls, but no whole-application accessibility evidence. | Partial; audit required |
@@ -76,13 +76,13 @@ that the behavior is the desired future product behavior.
 1. Which screens and panels are used most frequently by each user role?
 2. Which layouts, columns, tabs, and fields are mandatory versus configurable?
 3. What responsive behavior is required beyond the current mobile menu mode?
-4. Which browser support is required now that the current GUI favors Chrome?
-5. Which keyboard, accessibility, and screen-reader behaviors are required?
+4. Which versions, operating systems and devices must be covered within the approved current desktop Edge and Chrome target?
+5. What test scope and assistive-technology coverage will demonstrate the approved WCAG 2.2 AA target?
 6. Which visual assets, branding, icons, and report previews must be retained?
 7. Which workflows need unsaved-change warnings or draft recovery?
 8. Which long-running operations need progress, cancellation, or resumability?
-9. What causes the Chrome pre-production issue, and is Edge the required
-   supported browser for the replacement?
+9. What causes the Chrome pre-production issue, and does each target browser
+   pass the required verification?
 
 ### Questions narrowed by source review
 
@@ -90,12 +90,11 @@ that the behavior is the desired future product behavior.
   page-family behavior. Rendered breakpoint verification remains P4.
 - Draft protection exists on selected routes, but the complete list of routes
   that must protect unsaved work needs product confirmation.
-- Browser support is currently signaled toward Chrome in source, but the
-  pre-production behavior currently works in Edge and has reported Chrome
-  issues. The supported replacement browser matrix and the cause of the
-  discrepancy remain undecided.
-- Accessibility cannot be inferred as complete from the existing ARIA usage;
-  a target standard and test scope are still needed.
+- The approved replacement target is current desktop Edge and Chrome. The
+  reported Chrome issue, detailed browser/device matrix and test results
+  remain open.
+- WCAG 2.2 AA is the approved target. Accessibility cannot be inferred as
+  complete from existing ARIA usage; test scope and evidence are still needed.
 
 ## Open behavioral questions
 

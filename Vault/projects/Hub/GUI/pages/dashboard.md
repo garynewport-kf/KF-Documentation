@@ -80,6 +80,24 @@ Commercial dashboard status requires both a role and a matching service line:
 service-line selector is specific to Commercial Agency. Non-commercial KPI,
 task-list, and widget behavior is not inferred from that commercial rule.
 
+## Product review decisions
+
+On 2026-12-02, the user confirmed they can approve these decisions for the
+replacement Dashboard:
+
+- Retain the shell, KPI area, task-list mode and widgets with their documented
+  conditions.
+- Allow users to add, remove, arrange and save eligible widgets.
+- Retain the documented role, service-line and department conditions for
+  widget and control eligibility.
+- Use approved production metrics and drill-downs, not the prototype's local
+  synthetic counts.
+
+These are high-level Dashboard decisions, not approval of every widget's
+metric definition or a claim that the prototype enforces access. The exact
+production metrics, drill-down mappings, runtime configuration and verification
+remain to be established.
+
 The complete machine-readable route/page contract, conditions, operation
 references, runtime dependencies, and tokens are in
 [`specification/ui-contract.v1.json`](../specification/ui-contract.v1.json).

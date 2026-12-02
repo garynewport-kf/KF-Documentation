@@ -174,8 +174,8 @@ page contracts in `pages/`. The versioned token instance is
 
 ## Accessibility decision boundary
 
-No whole-application accessibility standard, browser matrix, keyboard/focus
-acceptance criteria, screen-reader behavior, contrast target, or touch-target
-minimum is approved by the available source evidence. Existing labels and ARIA
-usage are evidence of implementation, not proof of conformance. Record the
-target and test evidence before describing accessibility as complete.
+Product selected WCAG 2.2 AA and current desktop Edge and Chrome as targets;
+see [product review decisions](./PARITY-SPECIFICATION.md#product-review-decisions).
+Detailed browser/device coverage and accessibility test scope remain open.
+Existing labels and ARIA usage are evidence of implementation, not proof of
+conformance.

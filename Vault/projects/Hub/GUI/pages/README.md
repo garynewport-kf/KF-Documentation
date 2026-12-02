@@ -90,7 +90,7 @@ not claim that those runtime values are hard-coded into the vault.
 Dashboard P2 now includes the source-derived role/service-line rules, layout
 editing behavior, runtime option dependencies, and the live authenticated
 widget-editor observation in [dashboard.md](./dashboard.md). Product approval,
-accessibility/browser decisions, and P4 comparison remain pending.
+accessibility/browser coverage and conformance, and P4 comparison remain pending.
 
 For P3, `Yes*` means the shared visual contract and the applicable
 page-family layout contract are complete, with supplied screenshot references

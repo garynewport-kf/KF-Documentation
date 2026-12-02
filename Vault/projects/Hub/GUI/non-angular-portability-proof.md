@@ -245,8 +245,9 @@ the contract structure; it is not loaded by the prototype at runtime.
 
 ## Gaps surfaced
 
-- Product must approve the role/service-line outcomes, browser matrix,
-  accessibility target, and required empty/error copy.
+- Product must review role/service-line outcomes and required empty/error copy
+  page by page. Current desktop Edge and Chrome and WCAG 2.2 AA are approved
+  targets; detailed coverage and conformance testing remain open.
 - The API snapshot is local-development evidence and must be compared with the
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
