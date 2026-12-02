@@ -91,7 +91,53 @@
           "transitions": { "type": "array", "items": { "type": "object" } },
           "operations": { "type": "array", "items": { "type": "object" } },
           "states": { "type": "array", "items": { "type": "object" } },
-          "evidence": { "type": "array", "items": { "type": "object" } }
+          "evidence": { "type": "array", "items": { "type": "object" } },
+          "prototypeForm": {
+            "type": "object",
+            "required": ["dataSchema", "layout"],
+            "properties": {
+              "dataSchema": { "type": "object" },
+              "layout": {
+                "type": "object",
+                "required": ["className", "fieldsClassName", "actionsClassName", "fields", "actions"],
+                "properties": {
+                  "className": { "type": "string" },
+                  "sectionTitle": { "type": "string" },
+                  "fieldsClassName": { "type": "string" },
+                  "actionsClassName": { "type": "string" },
+                  "help": { "type": "string" },
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "property", "label", "widget"],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "property": { "type": "string" },
+                        "label": { "type": "string" },
+                        "widget": { "enum": ["text", "search", "number", "select"] },
+                        "optionsSource": { "type": "string" }
+                      }
+                    }
+                  },
+                  "actions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["action", "label", "kind", "style"],
+                      "properties": {
+                        "action": { "type": "string" },
+                        "label": { "type": "string" },
+                        "editLabel": { "type": "string" },
+                        "kind": { "enum": ["submit", "button"] },
+                        "style": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

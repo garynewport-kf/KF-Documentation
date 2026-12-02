@@ -32,6 +32,10 @@
     { "id": "instruction", "path": "/instruction", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
     { "id": "offer", "path": "/offer", "access": "authenticated", "contractRef": "../pages/offer.md", "coverage": "source-derived" },
     { "id": "requirement", "path": "/requirement", "access": "authenticated", "contractRef": "../pages/requirement.md", "coverage": "source-derived" },
+    { "id": "requirement-search", "path": "/requirement/search", "access": "authenticated", "contractRef": "../pages/requirement.md#search-page", "coverage": "source-derived" },
+    { "id": "requirement-saved-searches", "path": "/requirement/savedSearches", "access": "authenticated", "contractRef": "../pages/requirement.md#routes-and-entry-points", "coverage": "source-derived" },
+    { "id": "requirement-create", "path": "/requirement/add", "access": "authenticated", "contractRef": "../pages/requirement.md#addedit-page", "coverage": "source-derived" },
+    { "id": "requirement-reports", "path": "/prototype/requirement/reports", "access": "prototype-only", "contractRef": "../pages/requirement.md#routes-and-entry-points", "coverage": "prototype-only; production menu uses /report?groupCode=Requirement" },
     { "id": "portfolio", "path": "/portfolio", "access": "authenticated", "contractRef": "../pages/property-assets.md", "coverage": "source-derived" },
     { "id": "referral", "path": "/referral", "access": "authenticated", "contractRef": "../pages/instruction-pitch-referral.md", "coverage": "source-derived" },
     { "id": "marketing-list", "path": "/marketingList", "access": "authenticated", "contractRef": "../pages/marketing-reports-administration.md", "coverage": "source-derived" },
@@ -79,6 +83,17 @@
       "items": [
         { "id": "activity-search", "label": "Search", "pageId": "activity-search" },
         { "id": "activity-create", "label": "Create", "pageId": "activity-create" }
+      ]
+    },
+    {
+      "id": "requirements",
+      "kind": "group",
+      "label": "Requirements",
+      "items": [
+        { "id": "requirement-search", "label": "Search", "pageId": "requirement-search" },
+        { "id": "requirement-saved-searches", "label": "Saved Searches", "pageId": "requirement-saved-searches" },
+        { "id": "requirement-create", "label": "Create", "pageId": "requirement-create" },
+        { "id": "requirement-reports", "label": "Reports", "pageId": "requirement-reports" }
       ]
     }
   ],
@@ -931,6 +946,30 @@
         { "id": "empty", "meaning": "No local activities match the query and filter." },
         { "id": "error", "meaning": "Show the simulated search failure and retain the search criteria." }
       ],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "searchText": { "type": "string" },
+            "status": { "type": "string" }
+          },
+          "required": ["searchText", "status"]
+        },
+        "layout": {
+          "className": "card",
+          "fieldsClassName": "search-grid",
+          "actionsClassName": "actions",
+          "fields": [
+            { "id": "activity-search-query", "property": "searchText", "label": "Activity, asset, or reference", "widget": "search" },
+            { "id": "activity-search-status", "property": "status", "label": "Status", "widget": "select", "optionsSource": "activitySearchStatuses" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search activities", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create activity", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
       "portabilityFixture": {
         "responseScenarios": [
           { "id": "data", "label": "Synthetic results" },
@@ -985,6 +1024,42 @@
         { "id": "saved", "meaning": "Synthetic activity data was saved to this browser." },
         { "id": "error", "meaning": "Show the local save error and preserve form values." }
       ],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "activityName": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "activityType": { "type": "string", "enum": ["Assignment", "OpenMarketLetting", "FreeholdSale", "RentReview"] },
+            "serviceLine": { "type": "string", "enum": ["ResidentialSales", "ResidentialLettings", "CommercialAgency", "CapitalMarkets"] },
+            "status": { "type": "string", "enum": ["PreAppraisal", "ForSaleOnMarket", "ToLetOnMarket", "UnderOfferOnMarket", "Reserved", "Exchanged", "Completed", "Let", "NotSelling", "Withdrawn"] },
+            "propertyId": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "negotiator": { "type": "string" },
+            "price": { "type": "string" }
+          },
+          "required": ["activityName", "activityType", "serviceLine", "status", "propertyId"]
+        },
+        "layout": {
+          "className": "company-form",
+          "sectionTitle": "Representative activity details",
+          "fieldsClassName": "card",
+          "actionsClassName": "sticky-actions",
+          "help": "Production activity fields, required values, and valid statuses depend on service line, activity type, asset, and runtime configuration. This short form does not implement production validation or status transitions.",
+          "fields": [
+            { "id": "activity-name", "property": "activityName", "label": "Activity name", "widget": "text" },
+            { "id": "activity-type", "property": "activityType", "label": "Activity type (source enum subset)", "widget": "select", "optionsSource": "activityTypes" },
+            { "id": "activity-service-line", "property": "serviceLine", "label": "Service line (synthetic context)", "widget": "select", "optionsSource": "serviceLines" },
+            { "id": "activity-status", "property": "status", "label": "Status (synthetic context-dependent subset)", "widget": "select", "optionsSource": "statuses" },
+            { "id": "activity-asset", "property": "propertyId", "label": "Related asset (local synthetic properties)", "widget": "select", "optionsSource": "properties" },
+            { "id": "activity-negotiator", "property": "negotiator", "label": "Negotiator (synthetic)", "widget": "text" },
+            { "id": "activity-price", "property": "price", "label": "Price or rent (synthetic value)", "widget": "number" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save activity", "editLabel": "Update activity", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
       "portabilityFixture": {
         "activityTypes": [
           { "id": "Assignment", "label": "Assignment" },
@@ -1009,8 +1084,7 @@
           { "id": "Let", "label": "Let" },
           { "id": "NotSelling", "label": "Not selling" },
           { "id": "Withdrawn", "label": "Withdrawn" }
-        ],
-        "requiredFields": ["activityName", "activityType", "serviceLine", "status", "propertyId"]
+        ]
       },
       "evidence": [
         { "kind": "source", "source": "KnightFrank.hub/src/app/activity/activity.module.ts and activity add/edit routes" },
@@ -1018,6 +1092,163 @@
         { "kind": "source", "source": "KnightFrank.hub/src/KnightFrank.Antares.Common/Enums/ActivityType.cs and GenerateEnumTypeItems.cs" },
         { "kind": "prototype", "source": "Create route and reduced field set are prototype-only; production add/edit is contextual." }
       ]
+    },
+    {
+      "id": "requirement-search",
+      "route": "/requirement/search",
+      "contractRef": "../pages/requirement.md#search-page",
+      "regions": [
+        { "id": "requirement-search-form", "role": "search", "summary": "Search synthetic requirements by text, type, and status." },
+        { "id": "requirement-search-results", "role": "region", "summary": "Review local results, save criteria, or edit a requirement." }
+      ],
+      "controls": [
+        { "id": "requirement-search-query", "kind": "search", "label": "Requirement, applicant, location, or reference" },
+        { "id": "requirement-search-type", "kind": "enum-select", "label": "Requirement type" },
+        { "id": "requirement-search-status", "kind": "enum-select", "label": "Status" }
+      ],
+      "actions": [
+        { "id": "search-requirements", "operationId": "SearchRequirements", "trigger": "Submit search criteria." },
+        { "id": "save-requirement-search", "trigger": "Save named criteria to browser-local SQLite." }
+      ],
+      "operations": [
+        { "operationId": "SearchRequirements", "method": "POST", "path": "/requirements/search", "requestSchema": "KnightFrank.Antares.Search.Requirement.Queries.RequirementsPageableQuery", "responseSchema": "KnightFrank.Antares.Domain.Common.QueryResults.SearchResult[KnightFrank.Antares.Search.Requirement.QueryResults.RequirementResult]" }
+      ],
+      "states": [
+        { "id": "idle", "meaning": "Search has not been submitted." },
+        { "id": "data", "meaning": "Matching synthetic requirements." },
+        { "id": "empty", "meaning": "No local records match." },
+        { "id": "error", "meaning": "Show local database errors and preserve criteria." }
+      ],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": { "searchText": { "type": "string" }, "type": { "type": "string" }, "status": { "type": "string" } },
+          "required": ["searchText", "type", "status"]
+        },
+        "layout": {
+          "className": "card", "fieldsClassName": "search-grid", "actionsClassName": "actions",
+          "fields": [
+            { "id": "requirement-search-query", "property": "searchText", "label": "Requirement, applicant, location, or reference", "widget": "search" },
+            { "id": "requirement-search-type", "property": "type", "label": "Requirement type", "widget": "select", "optionsSource": "searchTypes" },
+            { "id": "requirement-search-status", "property": "status", "label": "Status", "widget": "select", "optionsSource": "searchStatuses" }
+          ],
+          "actions": [
+            { "action": "search", "label": "Search requirements", "kind": "submit", "style": "primary-button" },
+            { "action": "create", "label": "Create requirement", "kind": "button", "style": "secondary-button" }
+          ]
+        }
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/requirement/requirement.module.ts and layout/components/main-menu/main-menu.schema.ts" },
+        { "kind": "prototype", "source": "The reduced search and locally saved criteria are synthetic and do not call production endpoints." }
+      ]
+    },
+    {
+      "id": "requirement-create",
+      "route": "/requirement/add",
+      "contractRef": "../pages/requirement.md#addedit-page",
+      "regions": [
+        { "id": "requirement-form", "role": "form", "summary": "Representative requirement details, applicant, location, and budget." },
+        { "id": "requirement-actions", "role": "toolbar", "summary": "Save or cancel the local synthetic requirement." }
+      ],
+      "controls": [
+        { "id": "requirement-description", "kind": "text", "label": "Description" },
+        { "id": "requirement-type", "kind": "enum-select", "label": "Requirement type" },
+        { "id": "requirement-status", "kind": "enum-select", "label": "Requirement status" },
+        { "id": "requirement-applicant", "kind": "text", "label": "Applicant (synthetic)" },
+        { "id": "requirement-location", "kind": "text", "label": "Location" },
+        { "id": "requirement-budget", "kind": "text", "label": "Budget" }
+      ],
+      "actions": [
+        { "id": "save-requirement", "operationId": "CreateRequirement", "trigger": "Save representative data to local SQLite only." },
+        { "id": "update-requirement", "operationId": "UpdateRequirement", "trigger": "Update a local synthetic requirement only." }
+      ],
+      "operations": [
+        { "operationId": "CreateRequirement", "method": "POST", "path": "/requirements", "requestSchema": "KnightFrank.Antares.Domain.Requirement.Commands.CreateRequirementCommand" },
+        { "operationId": "UpdateRequirement", "method": "PUT", "path": "/requirements", "requestSchema": "KnightFrank.Antares.Domain.Requirement.Commands.UpdateRequirementCommand" }
+      ],
+      "states": [
+        { "id": "editing", "meaning": "Enter representative fields." },
+        { "id": "saving", "meaning": "Local write pending." },
+        { "id": "saved", "meaning": "Local synthetic requirement saved." },
+        { "id": "error", "meaning": "Show local write errors and preserve values." }
+      ],
+      "prototypeForm": {
+        "dataSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "description": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "\\S" },
+            "requirementType": { "type": "string", "enum": ["ResidentialPurchase", "ResidentialLettings", "CommercialInvestment", "CommercialOccupancyLetting", "CommercialOccupancyPurchase", "CommercialOccupancyAny"] },
+            "status": { "type": "string", "enum": ["Active", "UnderOffer", "OnHold", "Satisfied", "Withdrawn", "Potential", "InNegotiation"] },
+            "applicant": { "type": "string", "minLength": 1, "pattern": "\\S" },
+            "location": { "type": "string" },
+            "budget": { "type": "string" }
+          },
+          "required": ["description", "requirementType", "status", "applicant"]
+        },
+        "layout": {
+          "className": "company-form", "sectionTitle": "Representative requirement details", "fieldsClassName": "card", "actionsClassName": "sticky-actions",
+          "help": "This reduced form uses synthetic validation. Production options, applicants, CDD, status transitions, budgets, and other fields depend on context and server validation.",
+          "fields": [
+            { "id": "requirement-description", "property": "description", "label": "Description (synthetic required field)", "widget": "text" },
+            { "id": "requirement-type", "property": "requirementType", "label": "Requirement type", "widget": "select", "optionsSource": "types" },
+            { "id": "requirement-status", "property": "status", "label": "Status (synthetic subset)", "widget": "select", "optionsSource": "statuses" },
+            { "id": "requirement-applicant", "property": "applicant", "label": "Applicant (synthetic text)", "widget": "text" },
+            { "id": "requirement-location", "property": "location", "label": "Location (synthetic text)", "widget": "text" },
+            { "id": "requirement-budget", "property": "budget", "label": "Budget (synthetic value)", "widget": "number" }
+          ],
+          "actions": [
+            { "action": "cancel", "label": "Cancel", "kind": "button", "style": "secondary-button" },
+            { "action": "save", "label": "Save requirement", "editLabel": "Update requirement", "kind": "submit", "style": "primary-button" }
+          ]
+        }
+      },
+      "portabilityFixture": {
+        "types": [
+          { "id": "ResidentialPurchase", "label": "Residential purchase" },
+          { "id": "ResidentialLettings", "label": "Residential lettings" },
+          { "id": "CommercialInvestment", "label": "Commercial investment" },
+          { "id": "CommercialOccupancyLetting", "label": "Commercial occupancy letting" },
+          { "id": "CommercialOccupancyPurchase", "label": "Commercial occupancy purchase" },
+          { "id": "CommercialOccupancyAny", "label": "Commercial occupancy any" }
+        ],
+        "statuses": [
+          { "id": "Active", "label": "Active" },
+          { "id": "UnderOffer", "label": "Under offer" },
+          { "id": "OnHold", "label": "On hold" },
+          { "id": "Satisfied", "label": "Satisfied" },
+          { "id": "Withdrawn", "label": "Withdrawn" },
+          { "id": "Potential", "label": "Potential" },
+          { "id": "InNegotiation", "label": "In negotiation" }
+        ]
+      },
+      "evidence": [
+        { "kind": "source", "source": "KnightFrank.hub/src/app/requirement/requirement.module.ts and requirement-add-edit" },
+        { "kind": "source", "source": "KnightFrank.hub/src/KnightFrank.Antares.Domain/AttributeConfiguration/EntityConfigurations/Requirement/RequirementStatusConfiguration.cs" },
+        { "kind": "prototype", "source": "Field set and validation are illustrative and do not implement production status or CDD rules." }
+      ]
+    },
+    {
+      "id": "requirement-saved-searches",
+      "route": "/requirement/savedSearches",
+      "contractRef": "../pages/requirement.md#routes-and-entry-points",
+      "regions": [{ "id": "saved-searches", "role": "region", "summary": "Open or remove locally saved requirement search criteria." }],
+      "controls": [{ "id": "saved-requirement-searches", "kind": "list", "label": "Saved searches" }],
+      "actions": [{ "id": "open-saved-search", "trigger": "Restore and run stored synthetic criteria." }],
+      "states": [{ "id": "data", "meaning": "Saved local criteria." }, { "id": "empty", "meaning": "No locally saved searches." }, { "id": "error", "meaning": "Show local storage failure." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/requirement/requirement.module.ts" }, { "kind": "prototype", "source": "Local criteria storage is a simplified prototype, not the production saved-search API." }]
+    },
+    {
+      "id": "requirement-reports",
+      "route": "/prototype/requirement/reports",
+      "contractRef": "../pages/requirement.md#routes-and-entry-points",
+      "regions": [{ "id": "requirement-report", "role": "region", "summary": "Synthetic local count by requirement status; not a production report." }],
+      "controls": [{ "id": "requirement-report-summary", "kind": "list", "label": "Local status summary" }],
+      "actions": [{ "id": "refresh-requirement-report", "trigger": "Recompute local SQLite counts." }],
+      "states": [{ "id": "data", "meaning": "Local synthetic counts." }, { "id": "empty", "meaning": "No local requirements." }, { "id": "error", "meaning": "Show local query failure." }],
+      "evidence": [{ "kind": "source", "source": "KnightFrank.hub/src/app/layout/components/main-menu/main-menu.schema.ts; production menu opens /report with groupCode Requirement." }, { "kind": "prototype", "source": "A local status summary is illustrative and does not reproduce the production reports page." }]
     }
   ],
   "runtimeDependencies": [
@@ -1146,8 +1377,8 @@
   "portabilityProof": {
     "status": "validated",
     "implementation": "../prototype/index.html",
-    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution", "Company search", "Company duplicate check", "Company add and registration-number strong-match resolution", "Property search, filters, list/map preview, and paging", "Property address duplicate check", "Property add, conditional development fields, duplicate resolution, and simulated create outcomes"],
-    "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Contact and Company API responses and lookup values use explicit synthetic fixtures.", "All interactions are local, illustrative, and non-persistent."]
+    "scope": ["Dashboard widget editor", "Contact search", "Contact duplicate check", "Contact add and strong-match resolution", "Company search", "Company duplicate check", "Company add and registration-number strong-match resolution", "Property search, filters, list/map preview, and paging", "Property address duplicate check", "Property add, conditional development fields, duplicate resolution, and simulated create outcomes", "Activity search and representative create/edit forms using declarative form definitions"],
+    "assumptions": ["Uses documented tokens and labels.", "Uses no authenticated API or personal data.", "Lookup values and simulated outcomes use explicit synthetic fixtures.", "Synthetic records and dashboard settings persist in browser-local SQLite; the proof is not connected to production."]
   },
   "p4": {
     "status": "blocked",

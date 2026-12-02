@@ -353,6 +353,73 @@
     });
   }
 
+  function requirementRows({ searchText = "", type = "all", status = "all" } = {}) {
+    const query = `%${searchText.trim().toLowerCase()}%`;
+    return selectRows(
+      `SELECT id, reference_code AS referenceCode, description, requirement_type AS requirementType,
+              status, applicant, location, budget, details_json AS detailsJson
+       FROM requirements
+       WHERE (? = '' OR LOWER(reference_code || ' ' || description || ' ' || applicant || ' ' || location) LIKE ?)
+         AND (? = 'all' OR requirement_type = ?)
+         AND (? = 'all' OR status = ?)
+       ORDER BY description COLLATE NOCASE, id`,
+      [searchText.trim(), query, type, type, status, status],
+    );
+  }
+
+  function saveRequirement(draft) {
+    const updatedAt = new Date().toISOString();
+    const values = [draft.description.trim(), draft.requirementType, draft.status, draft.applicant.trim(),
+      draft.location.trim(), draft.budget.trim(), JSON.stringify(draft), updatedAt];
+    return runTransaction(() => {
+      if (draft.id) {
+        sql.run(
+          `UPDATE requirements SET description = ?, requirement_type = ?, status = ?, applicant = ?,
+           location = ?, budget = ?, details_json = ?, updated_at = ? WHERE id = ?`,
+          [...values, draft.id],
+        );
+        if (sql.getRowsModified() !== 1) throw new Error("The requirement no longer exists in the local database.");
+        return draft.id;
+      }
+      const nextId = selectOne("SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM requirements").nextId;
+      sql.run(
+        `INSERT INTO requirements (reference_code, description, requirement_type, status, applicant,
+                                   location, budget, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-R-${String(nextId).padStart(3, "0")}`, ...values.slice(0, 7), updatedAt, updatedAt],
+      );
+      return selectOne("SELECT last_insert_rowid() AS id").id;
+    });
+  }
+
+  function requirementSavedSearches() {
+    return selectRows(
+      `SELECT id, name, search_text AS searchText, requirement_type AS requirementType, status
+       FROM requirement_saved_searches ORDER BY name COLLATE NOCASE, id`,
+    );
+  }
+
+  function saveRequirementSearch(name, criteria) {
+    return runTransaction(() => {
+      sql.run(
+        `INSERT INTO requirement_saved_searches (name, search_text, requirement_type, status)
+         VALUES (?, ?, ?, ?)`,
+        [name.trim(), criteria.searchText, criteria.type, criteria.status],
+      );
+    });
+  }
+
+  function deleteRequirementSearch(id) {
+    return runTransaction(() => {
+      sql.run("DELETE FROM requirement_saved_searches WHERE id = ?", [id]);
+      if (sql.getRowsModified() !== 1) throw new Error("The saved search no longer exists in the local database.");
+    });
+  }
+
+  function requirementReport() {
+    return selectRows("SELECT status, COUNT(*) AS count FROM requirements GROUP BY status ORDER BY status");
+  }
+
   function getDashboard() {
     const row = selectOne("SELECT settings_json AS settingsJson FROM dashboard_settings WHERE id = 1");
     if (!row) throw new Error("Dashboard settings are missing from the local database.");
@@ -390,8 +457,26 @@
       `SELECT (SELECT COUNT(*) FROM contacts) AS contacts,
               (SELECT COUNT(*) FROM companies) AS companies,
               (SELECT COUNT(*) FROM properties) AS properties,
-              (SELECT COUNT(*) FROM activities) AS activities`,
+              (SELECT COUNT(*) FROM activities) AS activities,
+              (SELECT COUNT(*) FROM requirements) AS requirements`,
     );
+  }
+
+  function seedRequirements() {
+    const timestamp = "2026-01-15T12:00:00.000Z";
+    [
+      { description: "Sampletown family home", requirementType: "ResidentialPurchase", status: "Active", applicant: "Alex Example", location: "Sampletown", budget: "500000" },
+      { description: "Example Road rental", requirementType: "ResidentialLettings", status: "UnderOffer", applicant: "Jamie Sample", location: "Sampletown", budget: "2000" },
+      { description: "Demo office space", requirementType: "CommercialOccupancyLetting", status: "Potential", applicant: "Northwind Demo Ltd", location: "Example City", budget: "75000" },
+    ].forEach((item, index) => {
+      sql.run(
+        `INSERT INTO requirements (reference_code, description, requirement_type, status, applicant,
+                                   location, budget, details_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [`SYN-R-${String(index + 1).padStart(3, "0")}`, item.description, item.requirementType,
+          item.status, item.applicant, item.location, item.budget, JSON.stringify(item), timestamp, timestamp],
+      );
+    });
   }
 
   function seedActivities() {
@@ -726,6 +811,47 @@
       }
     }
 
+    if (version < 3) {
+      sql.run("BEGIN IMMEDIATE");
+      try {
+        sql.run(`
+          CREATE TABLE requirements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference_code TEXT NOT NULL UNIQUE,
+            description TEXT NOT NULL,
+            requirement_type TEXT NOT NULL,
+            status TEXT NOT NULL,
+            applicant TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            budget TEXT NOT NULL DEFAULT '',
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+          CREATE INDEX requirements_status_idx ON requirements(status);
+          CREATE TABLE requirement_saved_searches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            search_text TEXT NOT NULL,
+            requirement_type TEXT NOT NULL,
+            status TEXT NOT NULL
+          );
+        `);
+        seedRequirements();
+        sql.run("PRAGMA user_version = 3");
+        sql.run("COMMIT");
+        await persistSnapshot();
+      } catch (error) {
+        try {
+          sql.run("ROLLBACK");
+        } catch {
+          sql.close();
+          sql = new SqlDatabase();
+        }
+        throw error;
+      }
+    }
+
     return Object.freeze({
       contactRows,
       contactDuplicates,
@@ -738,6 +864,12 @@
       saveProperty,
       activityRows,
       saveActivity,
+      requirementRows,
+      saveRequirement,
+      requirementSavedSearches,
+      saveRequirementSearch,
+      deleteRequirementSearch,
+      requirementReport,
       getDashboard,
       getDashboardTasks,
       getWidgetData,
@@ -748,11 +880,14 @@
         sql.run("DELETE FROM companies");
         sql.run("DELETE FROM properties");
         sql.run("DELETE FROM activities");
+        sql.run("DELETE FROM requirements");
+        sql.run("DELETE FROM requirement_saved_searches");
         sql.run("DELETE FROM dashboard_settings");
         sql.run("DELETE FROM dashboard_tasks");
         sql.run("DELETE FROM dashboard_widget_data");
         seedRows();
         seedActivities();
+        seedRequirements();
       }),
     });
   }

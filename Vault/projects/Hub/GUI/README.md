@@ -28,11 +28,17 @@ routes, screen contracts, and coverage status.
 Use **Run prototype** in the MkDocs header to open the standalone GUI. MkDocs
 publishes the prototype HTML and its versioned JSON contract as static files;
 the prototype needs no Angular runtime, backend, or authenticated API. It
-starts with synthetic contact, company, property, activity, task, and widget
+starts with synthetic contact, company, property, activity, requirement, task, and widget
 data. Local SQLite runs in the browser, and writes persist in browser storage
 across reloads; use **Reset demo data** in the prototype header to restore the
 seed records. The prototype header also links back to this GUI documentation
 page.
+
+The Activity and Requirement search and create/edit forms are contract-driven:
+form data schemas and UI layout/actions are defined separately in the JSON
+contract. Other screens and result/workflow rendering remain
+page-specific; see the [portability proof](./non-angular-portability-proof.md)
+for the supported schema subset and limitations.
 
 ## Document set
 

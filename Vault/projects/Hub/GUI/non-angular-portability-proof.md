@@ -9,10 +9,11 @@ dependency. It demonstrates Dashboard plus the Contact Search, Duplicate Check,
 and Create Contact routes, along with Company Search, duplicate check, and
 create. The Properties menu also provides Search, pre-create duplicate check,
 and Create flows. The Activities menu provides Search and a representative
-Create/Edit form. Contact, Company, Property, and Activity response/lookup
+Create/Edit form. The Requirements menu offers Search, saved searches,
+representative Create/Edit, and a local status summary. Contact, Company, Property, Activity, and Requirement response/lookup
 scenarios are synthetic fixtures; the proof is not a replacement GUI and does
 not persist real business data. Synthetic contacts, companies, properties,
-activities, tasks, and widget summaries are stored in SQLite running in the
+activities, requirements, saved search criteria, tasks, and widget summaries are stored in SQLite running in the
 browser. Create/update operations and dashboard layout changes persist locally
 in IndexedDB-backed storage and can be restored with **Reset demo data**.
 
@@ -38,11 +39,36 @@ fixtures. Dashboard KPIs, tasks, widget summaries, preferences, and editable
 layout use local data. External services and authenticated APIs remain
 disconnected.
 
+Requirement Search filters synthetic local records by text, type, and status;
+criteria can be named, saved, reopened, and deleted locally. The compact
+create/edit form saves local rows. Reports is an illustrative status count,
+not the production reporting interface. Reset removes saved searches and
+restores the synthetic requirements.
+
+### Declarative forms
+
+The Activity and Requirement search and create/edit forms are contract-driven.
+Their `prototypeForm` definitions contain a JSON Schema for the form data and
+a separate layout with fields, option-source names, and named actions. A
+shared renderer builds the controls and buttons and validates on submission;
+the application supplies explicitly named handlers and local lookup data.
+The renderer supports object schemas with string properties and the
+`required`, `minLength`, `maxLength`, `pattern`, and `enum` keywords. It is
+not a general JSON Schema validator and rejects unsupported schema keywords.
+Browser input constraints also apply. The schema describes synthetic form
+values, not the production command or its complete business validation.
+
+Their results, confirmation, and workflow logic still have dedicated
+code, as do the other pages. Consequently this is a partial implementation,
+not yet a fully declarative prototype. The outer
+[`ui-contract.schema.json`](./specification/ui-contract.schema.json) describes
+the contract structure; it is not loaded by the prototype at runtime.
+
 ## Validation
 
 - The inline prototype script and both contract JSON files parse; route
   catalog, page, and menu references resolve. The sanitized OpenAPI snapshot
-  parses with 856 paths and 953 operations; all 16 referenced operation IDs
+  parses with 856 paths and 953 operations; all 19 referenced operation IDs
   resolve. MkDocs copies the prototype, SQLite WebAssembly runtime, and its
   JSON contract as static files;
   the header launcher targets the generated prototype page, and the prototype
@@ -66,6 +92,10 @@ disconnected.
   Activity checks exercised local SearchActivities data/empty/error results,
   text and status filters, create and edit saves, browser persistence, and
   reset to seeded rows.
+  The declarative Activity forms were also checked for contract-driven labels,
+  actions and length constraints, invalid names and enum values, and visible
+  rejection of unsupported schema keywords and invalid patterns. The data
+  schemas and outer contract were validated as JSON Schema draft 2020-12.
   No `/api` request or
   JavaScript page error was observed. At a 390px viewport, Contact, Company,
   and Property forms fit without horizontal overflow; the representative
@@ -106,6 +136,11 @@ disconnected.
   endpoints. Activity type and status options are small source-grounded
   subsets; service-line values, status eligibility, full contextual fields,
   validation, and transition rules remain production/runtime dependencies.
+- Requirement Search, saved criteria, create/update, and the status summary
+  use local SQLite only. Form fields, requiredness, applicants and type/status
+  choices are illustrative; production options and validation vary by context,
+  including CDD and status transitions. The summary neither calls nor
+  reproduces production reports.
 - Telephone duplicate detection uses the contract's synthetic `+44` dialing
   code fixture; the complete country-code set is runtime data. Email duplicate
   detection uses a synthetic domain-synonym fixture. Exact phone/email syntax
@@ -121,7 +156,7 @@ disconnected.
   approved target API before implementation.
 - Other route-specific field schemas remain in the linked page contracts; this
   proof implements Dashboard, Contact, Company, Property, and representative
-  Activity Search and Create flows. Property lookups, map/geocoding, full
+  Activity and Requirement Search and Create flows. Property lookups, map/geocoding, full
   conditional property/activity schemas, and API responses remain runtime
   dependencies and are represented only by clearly labeled synthetic fixtures.
 - SignalR notification delivery was not validated; intermittent local

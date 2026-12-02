@@ -223,6 +223,17 @@
       let activityErrorMessage = "";
       let activitySaveMode = "created";
       let activityReturnPage = "activity-search";
+      let requirementCriteria = { searchText: "", type: "all", status: "all" };
+      let requirementSearchState = "idle";
+      let requirementSearchResults = [];
+      let requirementSearchError = "";
+      let requirementSearchName = "";
+      let requirementSearchMessage = "";
+      let requirementDraft = createRequirementDraft();
+      let requirementState = "editing";
+      let requirementErrorMessage = "";
+      let requirementSaveMode = "created";
+      let requirementSavedSearchError = "";
 
       function element(tag, text, className) {
         const node = document.createElement(tag);
@@ -324,6 +335,10 @@
           "property-add": propertyState === "saved" ? `Property ${propertySaveMode}` : propertyDraft.id ? "Edit property" : "Create property",
           "activity-search": "Activity search",
           "activity-create": activityState === "saved" ? `Activity ${activitySaveMode}` : activityDraft.id ? "Edit activity" : "Create activity",
+          "requirement-search": "Requirement search",
+          "requirement-create": requirementState === "saved" ? `Requirement ${requirementSaveMode}` : requirementDraft.id ? "Edit requirement" : "Create requirement",
+          "requirement-saved-searches": "Saved requirement searches",
+          "requirement-reports": "Requirement reports",
         };
         const title = titles[activePage];
         updateNavigation();
@@ -345,8 +360,19 @@
         else if (activePage === "property-search") renderPropertySearch(page);
         else if (activePage === "property-check") renderPropertyCheck(page);
         else if (activePage === "property-add") renderPropertyAdd(page);
-        else if (activePage === "activity-search") renderActivitySearch(page);
-        else if (activePage === "activity-create") renderActivityAdd(page);
+        else if (["activity-search", "activity-create", "requirement-search", "requirement-create"].includes(activePage)) {
+          try {
+            if (activePage === "activity-search") renderActivitySearch(page);
+            else if (activePage === "activity-create") renderActivityAdd(page);
+            else if (activePage === "requirement-search") renderRequirementSearch(page);
+            else renderRequirementAdd(page);
+          } catch (error) {
+            if (!(error instanceof PrototypeFormError)) throw error;
+            setStatus(content, `Cannot render the prototype form: ${error.message}`, "error");
+          }
+        }
+        else if (activePage === "requirement-saved-searches") renderRequirementSavedSearches();
+        else if (activePage === "requirement-reports") renderRequirementReports();
 
         const footer = element("p", undefined, "footer");
         footer.append(document.createTextNode("Contract: "));
@@ -362,7 +388,7 @@
         const counts = localDatabase.getCounts();
         status.dataset.state = "ready";
         status.textContent = message ||
-          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · saved in this browser`;
+          `SQLite · ${counts.contacts} contacts · ${counts.companies} companies · ${counts.properties} properties · ${counts.activities} activities · ${counts.requirements} requirements · saved in this browser`;
       }
 
       async function resetDemoData() {
@@ -448,7 +474,7 @@
         kpiRegion.hidden = !dashboardSettings.showKpis;
         const counts = localDatabase.getCounts();
         kpiRegion.append(element("p", "Synthetic business counts read from the local SQLite tables."));
-        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities}`));
+        kpiRegion.append(element("p", `Contacts: ${counts.contacts} · Companies: ${counts.companies} · Properties: ${counts.properties} · Activities: ${counts.activities} · Requirements: ${counts.requirements}`));
         content.append(kpiRegion);
 
         const taskRegion = section("Task list region", "card");
@@ -947,6 +973,120 @@
         setStatus(content, statusText, propertySearchState === "error" ? "error" : "info");
       }
 
+      class PrototypeFormError extends Error {}
+
+      function renderContractForm(definition, model, optionSources, handlers, settings = {}) {
+        if (!definition || !definition.dataSchema || !definition.layout) {
+          throw new PrototypeFormError("Prototype form definition is missing.");
+        }
+        const { dataSchema, layout } = definition;
+        const allowedSchemaKeys = ["$schema", "type", "properties", "required"];
+        const allowedPropertyKeys = ["type", "minLength", "maxLength", "pattern", "enum"];
+        if (dataSchema.type !== "object" || !dataSchema.properties ||
+            (dataSchema.$schema && dataSchema.$schema !== "https://json-schema.org/draft/2020-12/schema") ||
+            Object.keys(dataSchema).some(key => !allowedSchemaKeys.includes(key))) {
+          throw new PrototypeFormError("Unsupported prototype form data schema.");
+        }
+        const required = dataSchema.required || [];
+        if (!Array.isArray(required) || required.some(key => !Object.prototype.hasOwnProperty.call(dataSchema.properties, key))) {
+          throw new PrototypeFormError("Prototype form schema requires an unknown property.");
+        }
+        const form = element("form", undefined, layout.className);
+        const fields = layout.sectionTitle
+          ? section(layout.sectionTitle, layout.fieldsClassName)
+          : element("div", undefined, layout.fieldsClassName);
+        const inputs = new Map();
+        layout.fields.forEach(field => {
+          const schema = dataSchema.properties[field.property];
+          if (!schema || schema.type !== "string" ||
+              Object.keys(schema).some(key => !allowedPropertyKeys.includes(key)) ||
+              inputs.has(field.property)) {
+            throw new PrototypeFormError(`Unsupported or duplicate prototype form field: ${field.property}.`);
+          }
+          let pattern;
+          if (schema.pattern !== undefined) {
+            try {
+              pattern = new RegExp(schema.pattern, "u");
+            } catch (error) {
+              if (!(error instanceof SyntaxError)) throw error;
+              throw new PrototypeFormError(`Invalid pattern for prototype form field: ${field.property}.`);
+            }
+          }
+          const nonEmpty = required.includes(field.property) &&
+            (schema.minLength > 0 || (pattern && !pattern.test("")) || (schema.enum && !schema.enum.includes("")));
+          const update = value => {
+            model[field.property] = value;
+            inputs.get(field.property).input.setCustomValidity("");
+            if (settings.onChange) settings.onChange(field.property, value);
+          };
+          let input;
+          if (field.widget === "select") {
+            const source = optionSources[field.optionsSource];
+            if (!source) throw new PrototypeFormError(`Unknown prototype option source: ${field.optionsSource}.`);
+            input = appendRuntimeSelect(fields, field.id, field.label, model[field.property], update, Boolean(nonEmpty), { options: source });
+          } else if (["text", "search", "number"].includes(field.widget)) {
+            input = appendTextField(fields, field.id, field.label, {
+              type: field.widget,
+              required: Boolean(nonEmpty),
+              maxLength: schema.maxLength,
+              value: model[field.property],
+              onInput: update,
+            });
+          } else {
+            throw new PrototypeFormError(`Unsupported prototype form widget: ${field.widget}.`);
+          }
+          input.disabled = Boolean(settings.busy);
+          inputs.set(field.property, { input, pattern });
+        });
+        if (Object.keys(dataSchema.properties).some(property => !inputs.has(property))) {
+          throw new PrototypeFormError("Prototype form schema contains a property without a field.");
+        }
+        if (layout.help) fields.append(element("p", layout.help, "muted"));
+        form.append(fields);
+        const actions = element("div", undefined, layout.actionsClassName);
+        let submitAction = null;
+        layout.actions.forEach(action => {
+          if (typeof handlers[action.action] !== "function") {
+            throw new PrototypeFormError(`Unknown prototype form action: ${action.action}.`);
+          }
+          const label = settings.isEdit && action.editLabel ? action.editLabel : action.label;
+          if (action.kind === "submit") {
+            if (submitAction) throw new PrototypeFormError("Prototype forms support one submit action.");
+            submitAction = action.action;
+            const submit = element("button", label, action.style);
+            submit.type = "submit";
+            submit.disabled = Boolean(settings.busy);
+            actions.append(submit);
+          } else if (action.kind === "button") {
+            const actionButton = button(label, action.style, () => handlers[action.action]());
+            actionButton.disabled = Boolean(settings.busy);
+            actions.append(actionButton);
+          } else {
+            throw new PrototypeFormError(`Unsupported prototype form action kind: ${action.kind}.`);
+          }
+        });
+        if (!submitAction) throw new PrototypeFormError("Prototype form has no submit action.");
+        form.append(actions);
+        form.addEventListener("submit", event => {
+          event.preventDefault();
+          inputs.forEach(({ input, pattern }, property) => {
+            const schema = dataSchema.properties[property];
+            const value = model[property];
+            let message = "";
+            if (value === undefined && !required.includes(property)) message = "";
+            else if (typeof value !== "string") message = "Enter a text value.";
+            else if (schema.minLength !== undefined && [...value].length < schema.minLength) message = "Enter a longer value.";
+            else if (schema.maxLength !== undefined && [...value].length > schema.maxLength) message = "Enter a shorter value.";
+            else if (pattern && !pattern.test(value)) message = "Enter a valid value.";
+            else if (schema.enum && !schema.enum.includes(value)) message = "Select a valid option.";
+            else if (input.tagName === "SELECT" && ![...input.options].some(option => option.value === value)) message = "Select an available option.";
+            input.setCustomValidity(message);
+          });
+          if (form.reportValidity()) handlers[submitAction]();
+        });
+        return form;
+      }
+
       function renderActivitySearch(page) {
         const fixture = page.portabilityFixture;
         const fixturePanel = renderFixturePanel("Prototype-only response fixture (no API request)", panel => {
@@ -956,29 +1096,19 @@
         });
         content.append(fixturePanel);
 
-        const form = element("form", undefined, "card");
-        form.addEventListener("submit", event => {
-          event.preventDefault();
-          runActivitySearch(page);
-        });
-        const fields = element("div", undefined, "search-grid");
-        appendTextField(fields, "activity-search-query", "Activity, asset, or reference", {
-          type: "search",
-          value: activitySearchQuery,
-          onInput: value => { activitySearchQuery = value; },
-        });
         const activityFixture = contract.pageContracts.find(item => item.id === "activity-create").portabilityFixture;
-        appendRuntimeSelect(fields, "activity-search-status", "Status", activitySearchStatus, value => {
-          activitySearchStatus = value;
-        }, false, { options: [{ id: "all", label: "All statuses" }, ...activityFixture.statuses] });
-        form.append(fields);
-        const actions = element("div", undefined, "actions");
-        const submit = element("button", "Search activities", "primary-button");
-        submit.type = "submit";
-        submit.disabled = activitySearchState === "loading";
-        actions.append(submit, button("Create activity", "secondary-button", () => navigateTo("activity-create")));
-        form.append(actions);
-        content.append(form);
+        content.append(renderContractForm(page.prototypeForm,
+          { searchText: activitySearchQuery, status: activitySearchStatus },
+          { activitySearchStatuses: [{ id: "all", label: "All statuses" }, ...activityFixture.statuses] },
+          { search: () => runActivitySearch(page), create: () => navigateTo("activity-create") },
+          {
+            busy: activitySearchState === "loading",
+            onChange: (property, value) => {
+              if (property === "searchText") activitySearchQuery = value;
+              if (property === "status") activitySearchStatus = value;
+            },
+          },
+        ));
 
         const results = section("Activity search results", "card");
         if (activitySearchState === "idle") {
@@ -1061,69 +1191,39 @@
           return;
         }
 
-        const form = element("form", undefined, "company-form");
-        form.addEventListener("submit", event => {
-          event.preventDefault();
-          submitActivityForm(form);
-        });
-        const details = section("Representative activity details", "card");
-        appendTextField(details, "activity-name", "Activity name", {
-          required: true,
-          maxLength: 250,
-          value: activityDraft.activityName,
-          onInput: value => { activityDraft.activityName = value; },
-        });
-        appendRuntimeSelect(details, "activity-type", "Activity type (source enum subset)", activityDraft.activityType, value => {
-          activityDraft.activityType = value;
-        }, true, { options: fixture.activityTypes });
-        appendRuntimeSelect(details, "activity-service-line", "Service line (synthetic context)", activityDraft.serviceLine, value => {
-          activityDraft.serviceLine = value;
-        }, true, { options: fixture.serviceLines });
-        appendRuntimeSelect(details, "activity-status", "Status (synthetic context-dependent subset)", activityDraft.status, value => {
-          activityDraft.status = value;
-        }, true, { options: fixture.statuses });
         const propertyOptions = localDatabase.propertyRows().map(property => ({
           id: String(property.id),
           label: `${property.assetName} · ${property.uniqueReferenceCode}`,
         }));
-        appendRuntimeSelect(details, "activity-asset", "Related asset (local synthetic properties)", activityDraft.propertyId, value => {
-          activityDraft.propertyId = value;
-        }, true, { options: propertyOptions });
-        appendTextField(details, "activity-negotiator", "Negotiator (synthetic)", {
-          value: activityDraft.negotiator,
-          onInput: value => { activityDraft.negotiator = value; },
-        });
-        appendTextField(details, "activity-price", "Price or rent (synthetic value)", {
-          type: "number",
-          value: activityDraft.price,
-          onInput: value => { activityDraft.price = value; },
-        });
-        details.append(element("p", "Production activity fields, required values, and valid statuses depend on service line, activity type, asset, and runtime configuration. This short form does not implement production validation or status transitions.", "muted"));
-        form.append(details);
-        const footer = element("div", undefined, "sticky-actions");
-        footer.append(button("Cancel", "secondary-button", () => cancelActivity()));
-        const save = element("button", activityDraft.id ? "Update activity" : "Save activity", "primary-button");
-        save.type = "submit";
-        save.disabled = activityState === "saving";
-        footer.append(save);
-        form.append(footer);
-        content.append(form);
+        content.append(renderContractForm(page.prototypeForm, activityDraft,
+          { activityTypes: fixture.activityTypes, serviceLines: fixture.serviceLines, statuses: fixture.statuses, properties: propertyOptions },
+          { cancel: cancelActivity, save: submitActivityForm },
+          { isEdit: Boolean(activityDraft.id), busy: activityState === "saving" },
+        ));
         if (activityState === "error") setStatus(content, activityErrorMessage, "error");
         if (activityState === "saving") setStatus(content, "Saving the activity to local SQLite…");
       }
 
-      function submitActivityForm(form) {
-        if (!form.reportValidity()) return;
+      function submitActivityForm() {
+        const submittedDraft = activityDraft;
         activityState = "saving";
         activitySaveMode = activityDraft.id ? "updated" : "created";
+        const saveMode = activitySaveMode;
         activityErrorMessage = "";
         render();
         window.setTimeout(async () => {
           try {
-            activityDraft.id = await localDatabase.saveActivity(activityDraft);
+            submittedDraft.id = await localDatabase.saveActivity(submittedDraft);
+            refreshDatabaseStatus(`Activity ${saveMode} in local SQLite.`);
+            if (activityDraft !== submittedDraft) return;
             activityState = "saved";
-            refreshDatabaseStatus(`Activity ${activitySaveMode} in local SQLite.`);
           } catch (error) {
+            if (activityDraft !== submittedDraft) {
+              const status = document.querySelector("#database-status");
+              status.dataset.state = "error";
+              status.textContent = `Local SQLite activity save failed: ${error.message}`;
+              return;
+            }
             activityState = "error";
             activityErrorMessage = `Local SQLite activity save failed: ${error.message}`;
           }
@@ -1138,6 +1238,231 @@
         activePage = activityReturnPage;
         editing = false;
         render();
+      }
+
+      function requirementFixture() {
+        return contract.pageContracts.find(item => item.id === "requirement-create").portabilityFixture;
+      }
+
+      function requirementStatusOptions(type) {
+        const residential = ["ResidentialPurchase", "ResidentialLettings"].includes(type);
+        return requirementFixture().statuses.filter(item =>
+          !residential || !["Potential", "InNegotiation"].includes(item.id));
+      }
+
+      function requirementLabel(options, value) {
+        const option = options.find(item => item.id === value);
+        return option ? option.label : value;
+      }
+
+      function renderRequirementSearch(page) {
+        const fixture = requirementFixture();
+        content.append(renderContractForm(page.prototypeForm, requirementCriteria, {
+          searchTypes: [{ id: "all", label: "All types" }, ...fixture.types],
+          searchStatuses: [{ id: "all", label: "All statuses" }, ...fixture.statuses],
+        }, {
+          search: runRequirementSearch,
+          create: () => navigateTo("requirement-create"),
+        }));
+
+        const results = section("Requirement search results", "card");
+        if (requirementSearchState === "idle") {
+          results.append(element("p", "Search the synthetic requirements stored in browser-local SQLite."));
+        } else if (requirementSearchState === "error") {
+          results.append(element("p", requirementSearchError, "error-message"));
+        } else if (requirementSearchState === "empty") {
+          results.append(element("p", "No local demo requirements matched these criteria."));
+        } else {
+          results.append(element("p", `${requirementSearchResults.length} local result${requirementSearchResults.length === 1 ? "" : "s"}.`));
+          const rows = element("div", undefined, "repeatable-list");
+          requirementSearchResults.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.description));
+            summary.append(element("span", `${requirementLabel(fixture.types, item.requirementType)} · ${requirementLabel(fixture.statuses, item.status)}`));
+            summary.append(element("span", `Applicant: ${item.applicant}`));
+            summary.append(element("span", `Location: ${item.location || "Not specified"} · Reference: ${item.referenceCode}`));
+            row.append(summary, button("Edit requirement", "secondary-button", () => navigateTo("requirement-create", item)));
+            rows.append(row);
+          });
+          results.append(rows);
+        }
+        content.append(results);
+
+        const saved = section("Save these search criteria", "card");
+        const saveForm = element("form");
+        const name = appendTextField(saveForm, "requirement-search-name", "Saved search name", {
+          required: true,
+          maxLength: 100,
+          value: requirementSearchName,
+          onInput: value => { requirementSearchName = value; name.setCustomValidity(""); },
+        });
+        const save = element("button", "Save search", "secondary-button");
+        save.type = "submit";
+        saveForm.append(save);
+        saveForm.addEventListener("submit", async event => {
+          event.preventDefault();
+          name.setCustomValidity(requirementSearchName.trim() ? "" : "Enter a search name.");
+          if (!saveForm.reportValidity()) return;
+          save.disabled = true;
+          try {
+            await localDatabase.saveRequirementSearch(requirementSearchName, { ...requirementCriteria });
+            requirementSearchName = "";
+            requirementSearchMessage = "Search saved in local SQLite.";
+          } catch (error) {
+            requirementSearchMessage = `Could not save search: ${error.message}`;
+          }
+          if (activePage === "requirement-search") render();
+          else if (requirementSearchMessage.startsWith("Could not")) {
+            const status = document.querySelector("#database-status");
+            status.dataset.state = "error";
+            status.textContent = requirementSearchMessage;
+          }
+        });
+        saved.append(saveForm);
+        if (requirementSearchMessage) {
+          const state = requirementSearchMessage.startsWith("Could not") ? "error" : "info";
+          setStatus(saved, requirementSearchMessage, state);
+        }
+        content.append(saved);
+      }
+
+      function runRequirementSearch() {
+        try {
+          requirementSearchResults = localDatabase.requirementRows(requirementCriteria);
+          requirementSearchState = requirementSearchResults.length ? "data" : "empty";
+          requirementSearchError = "";
+        } catch (error) {
+          requirementSearchState = "error";
+          requirementSearchError = `Local SQLite requirement search failed: ${error.message}`;
+        }
+        render();
+      }
+
+      function createRequirementDraft(candidate = {}) {
+        const details = candidate.detailsJson ? JSON.parse(candidate.detailsJson) : candidate;
+        return {
+          id: candidate.id || null,
+          description: details.description || "",
+          requirementType: details.requirementType || "",
+          status: details.status || "",
+          applicant: details.applicant || "",
+          location: details.location || "",
+          budget: details.budget || "",
+        };
+      }
+
+      function renderRequirementAdd(page) {
+        if (requirementState === "saved") {
+          const confirmation = section("Local SQLite save result", "card");
+          confirmation.append(element("p", `Requirement ${requirementSaveMode} in local SQLite. The change is saved in this browser.`));
+          confirmation.append(button("Edit this requirement", "secondary-button", () => navigateTo("requirement-create", requirementDraft)));
+          confirmation.append(button("Create another requirement", "secondary-button", () => navigateTo("requirement-create")));
+          confirmation.append(button("Return to Requirement Search", "secondary-button", () => navigateTo("requirement-search")));
+          content.append(confirmation);
+          return;
+        }
+        content.append(renderContractForm(page.prototypeForm, requirementDraft, {
+          types: page.portabilityFixture.types,
+          statuses: requirementStatusOptions(requirementDraft.requirementType),
+        }, {
+          cancel: () => navigateTo("requirement-search"),
+          save: submitRequirementForm,
+        }, {
+          isEdit: Boolean(requirementDraft.id),
+          busy: requirementState === "saving",
+          onChange: property => {
+            if (property === "requirementType") {
+              if (!requirementStatusOptions(requirementDraft.requirementType).some(option => option.id === requirementDraft.status)) {
+                requirementDraft.status = "";
+              }
+              render();
+            }
+          },
+        }));
+        if (requirementState === "error") setStatus(content, requirementErrorMessage, "error");
+        if (requirementState === "saving") setStatus(content, "Saving the requirement to local SQLite…");
+      }
+
+      async function submitRequirementForm() {
+        const submittedDraft = requirementDraft;
+        const saveMode = submittedDraft.id ? "updated" : "created";
+        requirementState = "saving";
+        requirementErrorMessage = "";
+        render();
+        try {
+          submittedDraft.id = await localDatabase.saveRequirement(submittedDraft);
+          refreshDatabaseStatus(`Requirement ${saveMode} in local SQLite.`);
+          if (requirementDraft !== submittedDraft) return;
+          requirementSaveMode = saveMode;
+          requirementState = "saved";
+        } catch (error) {
+          if (requirementDraft !== submittedDraft) {
+            const status = document.querySelector("#database-status");
+            status.dataset.state = "error";
+            status.textContent = `Local SQLite requirement save failed: ${error.message}`;
+            return;
+          }
+          requirementState = "error";
+          requirementErrorMessage = `Local SQLite requirement save failed: ${error.message}`;
+        }
+        if (activePage === "requirement-create") render();
+      }
+
+      function renderRequirementSavedSearches() {
+        const panel = section("Locally saved searches", "card");
+        try {
+          const savedSearches = localDatabase.requirementSavedSearches();
+          if (!savedSearches.length) panel.append(element("p", "No saved requirement searches in this browser."));
+          savedSearches.forEach(item => {
+            const row = element("article", undefined, "repeatable-item");
+            const summary = element("div", undefined, "field");
+            summary.append(element("strong", item.name));
+            summary.append(element("span", `Query: ${item.searchText || "Any"} · Type: ${item.requirementType} · Status: ${item.status}`));
+            row.append(summary, button("Open search", "primary-button", () => {
+              requirementCriteria = { searchText: item.searchText, type: item.requirementType, status: item.status };
+              activePage = "requirement-search";
+              runRequirementSearch();
+            }));
+            const deleteButton = button("Delete search", "secondary-button", async () => {
+              if (!window.confirm(`Delete saved search "${item.name}" from this browser?`)) return;
+              deleteButton.disabled = true;
+              try {
+                await localDatabase.deleteRequirementSearch(item.id);
+                requirementSavedSearchError = "";
+              } catch (error) {
+                requirementSavedSearchError = `Could not delete saved search: ${error.message}`;
+                if (activePage !== "requirement-saved-searches") {
+                  const status = document.querySelector("#database-status");
+                  status.dataset.state = "error";
+                  status.textContent = requirementSavedSearchError;
+                }
+              }
+              if (activePage === "requirement-saved-searches") render();
+            });
+            row.append(deleteButton);
+            panel.append(row);
+          });
+        } catch (error) {
+          requirementSavedSearchError = `Could not load saved searches: ${error.message}`;
+        }
+        panel.append(button("Go to Requirement Search", "secondary-button", () => navigateTo("requirement-search")));
+        if (requirementSavedSearchError) setStatus(panel, requirementSavedSearchError, "error");
+        content.append(panel);
+      }
+
+      function renderRequirementReports() {
+        const panel = section("Local status summary", "card");
+        panel.append(element("p", "Prototype-only summary of browser-local synthetic requirements. This is not a production report.", "muted"));
+        try {
+          const rows = localDatabase.requirementReport();
+          if (!rows.length) panel.append(element("p", "No local demo requirements."));
+          rows.forEach(row => panel.append(element("p", `${requirementLabel(requirementFixture().statuses, row.status)}: ${row.count}`)));
+        } catch (error) {
+          setStatus(panel, `Could not load local requirement summary: ${error.message}`, "error");
+        }
+        panel.append(button("Refresh summary", "secondary-button", render));
+        content.append(panel);
       }
 
       function runPropertySearch(page) {
@@ -2608,8 +2933,18 @@
           activityState = "editing";
           activityErrorMessage = "";
         }
+        if (pageId === "requirement-create") {
+          requirementDraft = createRequirementDraft(candidate || {});
+          requirementState = "editing";
+          requirementErrorMessage = "";
+        }
+        if (pageId === "requirement-saved-searches") requirementSavedSearchError = "";
         activePage = pageId;
         editing = false;
+        if (pageId === "requirement-search" && requirementSearchState !== "idle") {
+          runRequirementSearch();
+          return;
+        }
         render();
       }
 
