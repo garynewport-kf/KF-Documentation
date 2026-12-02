@@ -80,6 +80,42 @@ Commercial dashboard status requires both a role and a matching service line:
 service-line selector is specific to Commercial Agency. Non-commercial KPI,
 task-list, and widget behavior is not inferred from that commercial rule.
 
+### Task-list filters and category editor
+
+This is a selected client-source trace, not a live interaction or a complete
+contract for every task type. The task-list view is rendered in the
+non-commercial dashboard when widget mode is off. Its header offers a time
+category toggle, a grouped widget-category selector and a Team/My toggle.
+
+| Control or state | Source-derived behavior |
+|---|---|
+| Initial and restored filters | The component initially sets the time category to Today. It can restore time category, selected widget category, Team/My, page and page size from search history, so Today is not guaranteed after restoration. Changing a time or widget category closes open panels, returns to the first page and searches again. |
+| Available categories | Category data is requested for the current service line. On initial loading, a nonempty saved selection is intersected with the allowed IDs; an empty selection instead selects all allowed IDs. The selector groups the resulting categories under translated parent headings and is inactive if its list is empty. The default option is All Categories when categories exist. |
+| Category filtering | Selecting one category sends that ID in the search model; selecting All uses the IDs in the current category list. Changing Team/My sets the page size to 100 and starts a first-page search. The category-load path also sets page size to 100. Page navigation searches the selected page without resetting it first. |
+| Columns | The table includes preview/navigation, photograph, reference, category, status, date, callback reason, name, address, latest note and add-note columns. Attendees is included for All Categories and the two draft-viewing categories; negotiator is included for Team. Individual row controls depend on their row flags and category. |
+| Feedback | Results show a count and paginator only when at least one row exists. A busy indicator is bound to the request state; an empty-state label is shown when not busy and the results list is empty. The search clears existing rows before the request and resets busy in `finalize`, including on error. How global error handling and this empty state appear together requires verification. |
+| Category editor | In task-list mode the dashboard edit button opens a category-selection dialog. It groups allowed categories and toggles each selected ID. If the returned selection is empty, the dialog marks all allowed categories selected. Cancel closes without submitting; Save sends the chosen IDs, then closes and publishes a task-list-changed event only on success. Its busy flag is reset on completion; the traced dialog template does not bind it to the Save button. |
+
+Two client-state questions need isolated verification:
+
+- If all categories are deselected and saved, the success event supplies an
+  empty list to the current view, but a subsequent category load treats an
+  empty saved selection as all allowed categories. Server handling of an
+  empty list and the actual resulting rows are not established here.
+- On the category-saved event, the view replaces the IDs used for search with
+  the entire saved selection. If the currently displayed single-category
+  selection remains allowed, it is retained but the next search still uses
+  the entire saved list. If that selection is removed, it is cleared without
+  immediately recalculating the table columns. The visible filter, returned
+  rows and columns should be checked together rather than assumed consistent.
+
+Sources: Angular `dashboard/view/dashboard-view.component.html`,
+`dashboard/dashboard-task-list-view/`,
+`dashboard/dashboard-task-list-categories/`,
+`dashboard/components/edit-task-list-model/` and
+`dashboard/components/dashboard-history/`. No task list or preference was
+changed for this trace.
+
 ## Product review decisions
 
 On 2026-12-02, the user confirmed they can approve these decisions for the
