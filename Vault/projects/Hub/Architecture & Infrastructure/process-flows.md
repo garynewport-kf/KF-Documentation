@@ -637,6 +637,34 @@ flowchart TD
   the wrapper. Visibility, subsequent delivery and operational handling
   depend on the queue and deployment configuration.
 
+#### Checked-in retry defaults (source-derived, not production-verified)
+
+The WebJobs `App.config` carries these values; production values are applied by
+deployment configuration that has not been inspected.
+
+| Setting | Checked-in value | Effect |
+|---|---|---|
+| `Api.Settings.UseExponentialStrategy` | `true` | Selects `ExponentialQueueProcessor` |
+| `Api.Settings.EventQueueVisibilityTimeout` | `10` seconds | Base delay for retry calculation |
+| `Api.Settings.EventQueueMaxPollingInterval` | `15` seconds | Applied only when not in development mode |
+| `Api.Settings.EventQueueBatchSize` | `32` | Messages fetched per poll |
+| `Api.Settings.Queue.BatchEmailSize` / `VisibilityTimeout` / `MaxConcurrency` | `20` / `1` / `5` | Batch email wrapper |
+| Poison queue | `<queue name>-poison` | SDK default naming; batch email uses `<BatchEmail queue>-poison` explicitly |
+
+The source never sets `MaxDequeueCount` for the standard processor, so the
+WebJobs SDK default applies (understood to be 5; confirm against the pinned SDK
+version). Using the exponential formula, a failing message is released after
+about `10 s x 2^dequeueCount x (0.8-1.2)`, roughly 40, 80, 160 and 320 seconds
+for the first four failures, capped at 600 seconds; the failure at the maximum
+dequeue count is moved to the poison queue by the SDK base processor. The batch
+email wrapper has its own fixed limit of five dequeues. The `MonitorQueuesLength`
+job (crontab `0 * * * * *`, every minute) reports each queue's length and its
+`-poison` queue length as telemetry; no source shows a poison-queue replay or
+alerting procedure, so those remain operational questions.
+
+No handler-level idempotency mechanism is established by this trace. A message
+redelivered after a partial failure may repeat side effects unless the specific
+handler guards against it; idempotency is not established generically and needs per-handler review.
 ### Email: errors and repeat delivery
 
 - The handler validates existence and total size before checking status or

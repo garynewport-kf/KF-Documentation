@@ -80,6 +80,7 @@ dashboard metrics.
 | [Screenshot evidence](./screenshot-evidence.md) | Supplied pre-production captures and visual parity observations |
 | [Traceability and open questions](./traceability-and-open-questions.md) | Source evidence, confidence levels, and items requiring product or UX confirmation |
 | [Browser, responsive and accessibility test plan](./browser-and-accessibility-test-plan.md) | Draft Edge/Chrome, breakpoint and WCAG 2.2 AA checks, runtime verification items and exit criteria |
+| [Test run 1: local build](./test-run-1-local-build.md) | Partial automated results against the local production-code build, with axe findings and follow-up |
 | [SME and product review questions](./sme-review-questions.md) | Draft questions for SMEs, product, accessibility and operations, including source-observed defects to keep or fix |
 | [Non-Angular portability proof](./non-angular-portability-proof.md) | Standalone prototype scope, assumptions, and validation |
 

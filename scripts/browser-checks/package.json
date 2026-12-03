@@ -1,0 +1,14 @@
+{
+  "name": "hub-browser-checks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Automated browser, responsive and accessibility checks for the Knight Frank Hub (see Vault/projects/Hub/GUI/browser-and-accessibility-test-plan.md)",
+  "scripts": {
+    "chrome": "node run-checks.js chrome",
+    "edge": "node run-checks.js msedge"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "playwright": "^1.49.0"
+  }
+}
