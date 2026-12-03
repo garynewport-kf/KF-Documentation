@@ -69,6 +69,8 @@ Verification status is tracked in the [verification register](./TASK-COMPLETION-
 | High | Review core entities, workflows, state transitions, and business rules | Hub SME / Product | Corrections and approval |
 | High | Document monitoring, alerting, security, ownership, SLAs, deployment, rollback, and incident response | Operations / Security / DevOps | Operations handoff |
 | Medium | Review GUI fields and roles page by page; verify desktop Edge/Chrome and WCAG 2.2 AA | Front-end SME / Product / Accessibility | Page decisions, detailed coverage and conformance evidence |
+| Medium | Run the [browser, responsive and accessibility test plan](../GUI/browser-and-accessibility-test-plan.md) (journeys J1-J14, checks B1-B9, runtime confirmations R1-R5, WCAG 2.2 AA) | Front-end SME / Accessibility / Testers | Recorded results, defects and P4 status |
+| Medium | Issue the [SME and product review questions](../GUI/sme-review-questions.md) (sections A-G, including source-observed defects B1-B7) and record answers | Product / Hub SME / Operations | Keep/change decisions and updated page specifications |
 | Medium | Investigate other entity indexing, full reconciliation and search recovery | Engineering / Operations | Further source and operational evidence |
 | Medium | Verify the Qube message timestamp round trip; trace further high-risk handlers and recovery paths | Engineering / Operations | Further error, retry, reconciliation and idempotency evidence |
 | Medium | Document remaining document visibility, scheduling, retry, and idempotency rules | Engineering / Product | Additional Gherkin scenarios |
