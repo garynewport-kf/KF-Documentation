@@ -94,11 +94,11 @@ The current global HTTP outcomes are:
 
 | Response | Current GUI outcome |
 |---|---|
-| `400` | GET responses may show formatted API errors; some legacy branches remain migration TODOs |
-| `401` | The interceptor contains a migration TODO; a definitive current redirect is not evidenced here |
+| `400` | GET responses with an error array show formatted API errors (parameterised message, then `showErrors`). A GET 400 with an empty body, and every non-GET 400, takes no interceptor action; the caller must handle it |
+| `401` | No interceptor action (commented-out migration TODO). No redirect or message is produced here; the error is rethrown to the caller |
 | `403` | Navigate to the no-access screen |
 | `404` | Navigate to the not-found screen |
-| `405` | The interceptor contains a migration TODO |
+| `405` | No interceptor action (commented-out migration TODO); the error is rethrown to the caller. Requests to `api/translations` and `app.json` bypass the interceptor entirely |
 | `408` | Show the shared HTTP response error |
 | `503` | Reload the application to display the offline state |
 | `500-599` | Show the shared HTTP response error |

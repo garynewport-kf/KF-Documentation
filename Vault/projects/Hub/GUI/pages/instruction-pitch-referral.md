@@ -83,8 +83,36 @@ the handlers also call independent business validators and mappers.
 | Aggregated invoice client names | Create/update metadata exposes title, first name and last name only for multiple residential client contacts with SAP; last name is required in that case. Maximum lengths are 30, 35 and 40 respectively. The UI also gates the section, so effective rendering depends on both layers. |
 
 Both handlers invoke additional party, asset, referral and security mappers.
-Registration workflow, live role enforcement, linked-create prefilling,
-individual party controls and remaining fields still require reconciliation.
+
+#### Linked-create prefilling (source trace)
+
+The three entry routes seed an `InstructionAddModel` in route resolvers before
+the form opens:
+
+| Entry | Prefilled values |
+|---|---|
+| Activity (`instruction-from-activity.resolver.ts`) | Type Property and status Instructed; source from the activity; negotiator from the activity's lead negotiator (loaded by user ID); department from the activity's single Managing department (not set if there are zero or several); title from the long-format property, building, development or estate address, truncated to 40 characters; primary asset from the activity's property, else building, development or estate; billing and credit-control contact from the activity's first Billing Contact party, otherwise the selected client. |
+| Requirement (`instruction-from-requirement.resolver.ts`) | Same pattern with type **Other** and status Instructed; source, negotiator, department, applicant clients and billing/credit-control contact from the requirement. |
+| Referral (`instruction-from-referral.resolver.ts`) | Type Property, status Instructed and the referral as the first linked referral only; no clients, asset or parties. |
+
+Client selection from an Activity: vendors and landlords with a contact are
+validated; a client without a contact and address ID produces a vendor or
+landlord "incomplete address" message. If any candidate has a company, only
+the primary contact selected on the route is added; otherwise all are added.
+
+Defect observed in the Activity resolver: inside the validation `tap`, the
+callback parameter is also named `validationMessages`, shadowing the outer
+array, so `validationMessages.push(...validationMessages)` pushes the array into
+itself and never reaches the list returned to the form. Validation messages
+from `validateDataToCreateNewInstruction` therefore appear not to be surfaced
+for Activity-linked create, and the failing client is silently not added. The
+Requirement resolver uses a distinct name and does not share this fault. This
+is a source reading; it has not been run. The Activity resolver also returns an
+always-empty list of address-validation observables, so that parallel step is
+a no-op.
+
+Registration workflow, live role enforcement and individual party controls
+still require reconciliation.
 No Instruction save or role test was performed.
 
 Sources: Angular `instruction/instruction-add/`, `instruction/instruction-edit/`
